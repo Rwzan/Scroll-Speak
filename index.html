@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scroll &amp; Speak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cinzel:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=EB+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: wise, warm, a little enchanted — an old library at dusk
+   IDEA: a leather-bound book that opens itself; the site lives on its pages
+   PICTURE: the opening book in the intro; topic medallions on a parchment page
+   COLOUR and TYPE: parchment and earth browns, burgundy ornament, gilt accent; Cinzel, Cormorant, EB Garamond, Amiri
+   LAYOUT: burgundy ornament columns on both sides, one framed page between them */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ecdfc6,#1b130e);--page:light-dark(#f6ecd8,#261a13);--ink:light-dark(#2d1f16,#f1e4c9);
+  --mute:light-dark(#6f5a47,#bba68a);--burg:light-dark(#7a1f2b,#b8485a);--gold:#b8893b;--line:light-dark(#d5c19d,#3e2c20);
+  --orn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='112' viewBox='0 0 64 112'%3E%3Cg fill='none' stroke='%237a1f2b' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M32 0C12 18 12 38 32 56C52 74 52 94 32 112'/%3E%3Cpath d='M20 30c-9-1-12 7-7 10c4 2 7-2 4-5'/%3E%3Cpath d='M44 86c9 1 12-7 7-10c-4-2-7 2-4 5'/%3E%3C/g%3E%3Cg fill='%237a1f2b'%3E%3Cpath d='M27 9q9-9 18-3q-9 9-18 3z'/%3E%3Cpath d='M37 103q-9 9-18 3q9-9 18-3z'/%3E%3Cpath d='M20 44q-11-3-15 6q11 3 15-6z'/%3E%3Cpath d='M44 68q11 3 15-6q-11-3-15 6z'/%3E%3C/g%3E%3Cg transform='translate(32 56)'%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(0)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(60)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(120)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(180)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(240)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(300)'/%3E%3Ccircle r='3.6' fill='%23b8893b'/%3E%3C/g%3E%3Ccircle cx='10' cy='20' r='1.6' fill='%23b8893b'/%3E%3Ccircle cx='54' cy='92' r='1.6' fill='%23b8893b'/%3E%3C/svg%3E");--ros:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='-32 -32 64 64'%3E%3Cg fill='%237a1f2b'%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(0)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(45)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(90)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(135)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(180)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(225)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(270)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(315)' opacity='.55'/%3E%3C/g%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(0)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(45)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(90)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(135)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(180)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(225)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(270)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(315)'/%3E%3Ccircle r='4.5' fill='%23b8893b'/%3E%3Ccircle r='29' fill='none' stroke='%237a1f2b' stroke-width='1' opacity='.0'/%3E%3C/svg%3E");
+  --side:clamp(20px,5vw,72px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.55 "EB Garamond",Georgia,serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.w:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+/* ornament columns */
+.orn{position:fixed;top:0;bottom:0;width:var(--side);background:var(--orn) center top/min(64px,var(--side)) auto repeat-y,light-dark(#e2d0ac,#22160f);border-inline:1px solid light-dark(#c9ae80,#4a3022);z-index:1}
+.orn::after{content:"";position:absolute;inset:0 6px;border-inline:1px solid light-dark(rgba(122,31,43,.35),rgba(184,137,59,.25))}
+.orn.l{left:0}.orn.r{right:0}
+.wrap{position:relative;z-index:2;margin:0 var(--side);min-height:100vh;padding:clamp(18px,3vw,40px) clamp(14px,3vw,40px)}
+.pg{max-width:1100px;margin:0 auto;background:var(--page);border:1px solid var(--line);box-shadow:inset 0 0 0 6px var(--page),inset 0 0 0 7px light-dark(rgba(122,31,43,.4),rgba(184,137,59,.35)),0 20px 50px -30px rgba(60,30,10,.5);padding:clamp(26px,5vw,64px) clamp(18px,4vw,56px);position:relative}
+.pg::before,.pg::after{content:"";position:absolute;width:46px;height:46px;background:var(--ros) center/46px no-repeat;opacity:.9}
+.pg::before{top:14px;left:14px}.pg::after{bottom:14px;right:14px}
+.mast{text-align:center}
+.seal{display:inline-flex;align-items:center;gap:10px;font:500 13px/1 Cinzel,serif;letter-spacing:.08em;color:var(--burg)}
+.seal i{width:34px;height:1px;background:var(--gold)}
+h1{font:700 clamp(36px,6vw,64px)/1.05 Cinzel,serif;margin:14px 0 6px;color:var(--burg);text-wrap:balance}
+.ar-q{font:400 clamp(22px,3vw,28px)/1.6 Amiri,serif;margin:4px 0 0;color:var(--ink)}
+.lede{font:italic 500 clamp(19px,2.2vw,22px)/1.45 "Cormorant Garamond",serif;color:var(--mute);max-width:56ch;margin:8px auto 0}
+.div{height:22px;margin:22px auto;max-width:420px;background:linear-gradient(var(--gold),var(--gold)) left center/42% 1px no-repeat,linear-gradient(var(--gold),var(--gold)) right center/42% 1px no-repeat,var(--ros) center/24px no-repeat}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center}
+.btn{min-height:46px;padding:10px 22px;border-radius:999px;border:1px solid var(--line);background:transparent;font:600 16px/1 Cinzel,serif;letter-spacing:.04em}
+.btn.primary{background:var(--burg);border-color:var(--burg);color:#f6ecd8;box-shadow:inset 0 0 0 3px var(--burg),inset 0 0 0 4px rgba(246,236,216,.5)}
+.btn:hover{border-color:var(--gold)}.btn.primary:hover{filter:brightness(1.1)}
+.note{color:var(--mute);font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:16px;margin-top:30px}
+.cat{position:relative;text-align:center;border:1px solid var(--line);border-radius:4px;background:light-dark(#fbf4e4,#2c1f17);padding:24px 16px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:inset 0 0 0 5px light-dark(#fbf4e4,#2c1f17),inset 0 0 0 6px light-dark(rgba(122,31,43,.22),rgba(184,137,59,.25));transition:transform .25s,box-shadow .25s}
+.cat:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 5px light-dark(#fbf4e4,#2c1f17),inset 0 0 0 6px var(--gold),0 14px 30px -18px rgba(60,30,10,.6)}
+.cat .ic{width:66px;height:66px;border-radius:50%;background:var(--c);display:grid;place-items:center;color:#f6e7c6;box-shadow:0 0 0 3px light-dark(#fbf4e4,#2c1f17),0 0 0 4px var(--gold)}
+.cat .ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cat b{font:600 20px/1.2 Cinzel,serif;margin-top:6px}
+.cat small{color:var(--mute);font:italic 500 16px/1.35 "Cormorant Garamond",serif}
+.tip{margin:30px auto 0;text-align:center;color:var(--mute);font-size:16px;max-width:60ch}
+/* sheet */
+.sheet{position:fixed;inset:0;background:rgba(30,15,8,.55);display:none;align-items:end;justify-content:center;z-index:20}
+.sheet.on{display:flex}
+.panel{background:var(--page);width:min(560px,100%);border-radius:18px 18px 0 0;padding:26px 22px 30px;box-shadow:inset 0 0 0 6px var(--page),inset 0 0 0 7px var(--gold),0 -10px 40px rgba(0,0,0,.35)}
+@media(min-width:700px){.sheet{align-items:center}.panel{border-radius:6px}}
+.panel h2{font:700 26px/1.1 Cinzel,serif;margin:0;color:var(--burg)}
+.subs{display:grid;gap:10px;margin-top:18px}
+.sub{min-height:56px;text-align:start;border-radius:4px;border:1px solid var(--line);background:light-dark(#fbf4e4,#2c1f17);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 17px/1.2 Cinzel,serif}
+.sub:hover{border-color:var(--gold)}
+.sub span{color:var(--mute);font:italic 500 16px/1 "Cormorant Garamond",serif}
+.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;font-size:22px;line-height:1;flex:none}
+/* stage */
+.stage{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 40%,#2a1b12,#140c08 70%);color:#f3e6c8;display:none;flex-direction:column;z-index:30;color-scheme:dark}
+.stage.on{display:flex}
+.stage .orn{position:absolute;background:var(--orn) center top/min(64px,var(--side)) auto repeat-y,#1d130d;border-color:#3a2619;opacity:.85;z-index:0}
+.stage>*:not(.orn){position:relative;z-index:1;margin-inline:var(--side)}
+.sbar{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.sbar .where{font:500 15px/1.2 Cinzel,serif;color:#bba68a}
+.sbar .where em{font-style:normal;color:#e0b866}
+.sp{flex:1}
+.stage .x{border-color:#4a3426}
+.vp{position:relative;flex:1;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 70%,transparent)}
+.txt{position:absolute;left:0;right:0;margin:0 auto;width:min(860px,calc(100% - 32px));font:500 clamp(26px,4.2vw,42px)/1.55 "EB Garamond",Georgia,serif;will-change:transform}
+.txt h3{font:600 .58em/1.2 Cinzel,serif;color:#e0b866;margin:0 0 .5em;letter-spacing:.02em}
+.w{color:#7b6754;transition:color .3s;cursor:pointer}
+.w.done{color:#a8937a}.w.now{color:#fff4dc;text-shadow:0 0 18px rgba(224,184,102,.35)}
+.w.said{text-decoration:underline 2px #c9a24a;text-underline-offset:7px}
+.rl{position:absolute;left:0;right:0;height:0;border-top:1px solid rgba(201,162,74,.35);pointer-events:none}
+.rl::before,.rl::after{content:"";position:absolute;top:-6px;width:11px;height:11px;background:#c9a24a;transform:rotate(45deg)}
+.rl::before{left:8px}.rl::after{right:8px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;padding:12px 12px max(18px,env(safe-area-inset-bottom))}
+.ctl button{min-height:46px;border-radius:999px;border:1px solid #4a3426;background:#24170f;padding:8px 16px;font:500 15px/1 Cinzel,serif;display:inline-flex;align-items:center;gap:8px}
+.ctl button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ctl .play{background:#7a1f2b;border-color:#7a1f2b;color:#f6ecd8;min-width:112px;justify-content:center;box-shadow:inset 0 0 0 3px #7a1f2b,inset 0 0 0 4px rgba(246,236,216,.45)}
+.ctl .on{border-color:#c9a24a;color:#e0b866}
+.seg{display:inline-flex;border:1px solid #4a3426;border-radius:999px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;min-height:44px;padding:6px 12px}
+.seg button[aria-pressed=true]{background:#e9d7b0;color:#2d1f16;font-weight:700}
+.prog{height:2px;background:#2e2016}.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7a1f2b,#c9a24a)}
+.count{position:absolute;inset:0;display:none;place-items:center;font:700 clamp(90px,22vw,200px)/1 Cinzel,serif;color:#c9a24a;z-index:2;text-shadow:0 0 40px rgba(201,162,74,.4)}
+.count.on{display:grid}
+.end{position:absolute!important;inset:0;margin:0!important;background:radial-gradient(120% 80% at 50% 30%,#2a1b12,#140c08 70%);display:none;overflow:auto;z-index:3!important}
+.end.on{display:block}
+.end .in{max-width:820px;margin:0 auto;padding:clamp(24px,5vw,52px) calc(var(--side) + 16px)}
+.end h2{font:700 clamp(28px,4.4vw,40px)/1.1 Cinzel,serif;margin:0 0 6px;color:#e0b866;text-align:center}
+.end p.m{color:#bba68a;margin:0 0 24px;text-align:center;font:italic 500 20px/1.4 "Cormorant Garamond",serif}
+.vocab{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-bottom:28px}
+.vc{background:#f3e6c8;color:#2d1f16;border-radius:4px;padding:18px;box-shadow:inset 0 0 0 5px #f3e6c8,inset 0 0 0 6px rgba(122,31,43,.4)}
+.vc .h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.vc b{font:700 21px/1.2 Cinzel,serif;color:#7a1f2b}
+.vc .ar{font:400 21px/1.5 Amiri,serif;margin-top:6px}
+.vc .en{color:#6f5a47;font-size:17px;margin-top:2px}
+.say{width:44px;height:44px;border-radius:50%;border:1px solid rgba(122,31,43,.4);background:transparent;display:grid;place-items:center;flex:none;color:#7a1f2b}
+.say svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.end .btn{border-color:#4a3426;color:#f3e6c8}.end .btn.primary{border-color:#7a1f2b}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#f3e6c8;color:#2d1f16;padding:12px 18px;border-radius:6px;max-width:min(86vw,520px);font-size:17px;z-index:60;display:none;box-shadow:0 8px 30px rgba(0,0,0,.4),inset 0 0 0 4px #f3e6c8,inset 0 0 0 5px rgba(122,31,43,.4)}
+.toast.on{display:block}
+/* intro: the book */
+.intro{position:fixed;inset:0;z-index:100;background:radial-gradient(110% 80% at 50% 55%,#3a2618,#140c08 75%);overflow:hidden;transition:opacity 1s ease}
+.intro.out{opacity:0;pointer-events:none}
+.intro .orn{position:absolute;background:var(--orn) center top/min(64px,var(--side)) auto repeat-y,#1d130d;border-color:#3a2619;opacity:0;transition:opacity 1.2s}
+.intro.p2 .orn{opacity:.85}
+.scene{position:absolute;left:50%;top:60%;perspective:1500px;perspective-origin:50% 20%}
+.book{--W:min(40vw,330px);--H:calc(var(--W)*1.38);--T:calc(var(--W)*.2);position:absolute;width:var(--W);height:var(--H);margin-left:calc(var(--W)*-.5);margin-top:calc(var(--H)*-.5);transform-style:preserve-3d;transform-origin:50% 50%;transform:translateX(0) translateY(-10vh) scale(14) rotateX(90deg)}
+.intro.p1 .book{transition:transform 1.8s cubic-bezier(.6,0,.2,1);transform:translateX(0) translateY(0) scale(1) rotateX(90deg)}
+.intro.p2 .book{transition:transform 1.2s cubic-bezier(.4,0,.2,1);transform:translateX(0) translateY(0) scale(1) rotateX(36deg)}
+.intro.p3 .book{transition:transform 1.2s cubic-bezier(.4,0,.2,1);transform:translateX(calc(var(--W)*.5)) translateY(0) scale(1) rotateX(36deg)}
+.intro.zoom .book{transition:transform 1.3s cubic-bezier(.6,0,.3,1);transform:translateX(calc(var(--W)*.5)) translateY(calc(var(--H)*-.2)) scale(3.4) rotateX(0deg)}
+.bk,.leaf{position:absolute;inset:0}
+.back{background:#5e1520;transform:translateZ(0);border-radius:2px 6px 6px 2px}
+.leaf{transform-style:preserve-3d;transform-origin:0 50%;background:linear-gradient(90deg,#d9c6a0,#f4e8cf 14%,#f7edd8 70%,#efe0c2);border-radius:0 3px 3px 0;transition:transform .85s cubic-bezier(.45,.05,.3,1)}
+.leaf::after{content:"";position:absolute;inset:12% 14% 14% 14%;background:repeating-linear-gradient(#0000 0 13px,rgba(70,45,25,.16) 13px 15px);mask-image:linear-gradient(90deg,#000 70%,#0000)}
+.front{transform-style:preserve-3d;transform-origin:0 50%;transition:transform 1.2s cubic-bezier(.5,0,.25,1)}
+.front .f{position:absolute;inset:0;backface-visibility:hidden;border-radius:2px 6px 6px 2px}
+.front .out{background:radial-gradient(90% 70% at 50% 45%,#8a2533,#5e1520);box-shadow:inset 0 0 0 10px #6b1823,inset 0 0 0 11px #c9a24a,inset 0 0 0 15px #6b1823,inset 0 0 0 16px rgba(201,162,74,.6);display:grid;place-items:center;align-content:center;gap:10%;color:#e0b866;text-align:center}
+.front .out svg{width:38%;height:auto}
+.front .out span{font:700 calc(var(--W)*.075)/1.2 Cinzel,serif;letter-spacing:.06em}
+.front .in{transform:rotateY(180deg);background:#e9d8b4 var(--orn) center/22% auto repeat;box-shadow:inset 0 0 0 8px #e9d8b4}
+.tail{position:absolute;left:0;top:100%;width:100%;height:var(--T);transform-origin:top;transform:rotateX(90deg);background:repeating-linear-gradient(#efe2c6 0 2px,#cdb68c 2px 3px);border-top:4px solid #5e1520}
+.tailf{position:absolute;left:0;top:100%;width:100%;height:5px;transform-origin:top;transform:translateZ(var(--T)) rotateX(90deg);background:#6b1823;transition:opacity .4s}
+.intro.p3 .tailf{opacity:0}
+.quote{position:absolute;left:50%;top:6%;transform:translate(-50%,10px);width:min(680px,calc(100% - 2*var(--side) - 24px));text-align:center;color:#f3e6c8;opacity:0;transition:opacity 1.2s,transform 1.2s}
+.intro.q .quote{opacity:1;transform:translate(-50%,0)}
+.quote .ar{font:700 clamp(26px,4.4vw,44px)/1.5 Amiri,serif;color:#e0b866;margin:0}
+.quote .en{font:italic 500 clamp(19px,2.6vw,26px)/1.35 "Cormorant Garamond",serif;margin:4px 0 0}
+.quote cite{display:block;margin-top:6px;font:500 13px/1 Cinzel,serif;letter-spacing:.12em;color:#bba68a;font-style:normal}
+.skip{position:absolute;right:calc(var(--side) + 14px);bottom:22px;min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid #5a3e2b;background:rgba(20,12,8,.6);color:#e9d7b0;font:500 14px/1 Cinzel,serif;letter-spacing:.06em;z-index:3}
+@media(max-width:600px){.ctl{gap:8px}.ctl .lbl{display:none}.ctl button{padding:8px 13px}.pg::before,.pg::after{width:30px;height:30px;background-size:30px}}
+@media(prefers-reduced-motion:reduce){.cat,.w{transition:none}}
+</style>
+</head>
+<body>
+<div class="orn l" aria-hidden="true"></div><div class="orn r" aria-hidden="true"></div>
+
+<div class="intro" id="intro" aria-hidden="true">
+  <div class="orn l"></div><div class="orn r"></div>
+  <div class="quote">
+    <p class="ar" lang="ar" dir="rtl">الطلاقة ثمرةُ القراءة المتصلة والممارسة اليومية</p>
+    <p class="en">“Fluency is the fruit of steady reading and daily practice.”</p>
+  </div>
+  <div class="scene"><div class="book" id="book">
+    <div class="bk back"></div>
+    <div class="tail"></div>
+    <div class="leaves" id="leaves"></div>
+    <div class="bk front" id="front">
+      <div class="f out"><svg viewBox="-32 -32 64 64"><g fill="#e0b866"><path d="M0 -12q8 -10 0 -19q-8 9 0 19z" transform="rotate(0)" opacity=".6"/><path d="M0 -12q8 -10 0 -19q-8 9 0 19z" transform="rotate(45)" opacity=".6"/><path d="M0 -12q8 -10 0 -19q-8 9 0 19z" transform="rotate(90)" opacity=".6"/><path d="M0 -12q8 -10 0 -19q-8 9 0 19z" transform="rotate(135)" opacity=".6"/><path d="M0 -12q8 -10 0 -19q-8 9 0 19z" transform="rotate(180)" opacity=".6"/><path d="M0 -12q8 -10 0 -19q-8 9 0 19z" transform="rotate(225)" opacity=".6"/><path d="M0 -12q8 -10 0 -19q-8 9 0 19z" transform="rotate(270)" opacity=".6"/><path d="M0 -12q8 -10 0 -19q-8 9 0 19z" transform="rotate(315)" opacity=".6"/><ellipse rx="3.6" ry="8" cy="-8" fill="#e0b866" opacity="1" transform="rotate(0)"/><ellipse rx="3.6" ry="8" cy="-8" fill="#e0b866" opacity="1" transform="rotate(45)"/><ellipse rx="3.6" ry="8" cy="-8" fill="#e0b866" opacity="1" transform="rotate(90)"/><ellipse rx="3.6" ry="8" cy="-8" fill="#e0b866" opacity="1" transform="rotate(135)"/><ellipse rx="3.6" ry="8" cy="-8" fill="#e0b866" opacity="1" transform="rotate(180)"/><ellipse rx="3.6" ry="8" cy="-8" fill="#e0b866" opacity="1" transform="rotate(225)"/><ellipse rx="3.6" ry="8" cy="-8" fill="#e0b866" opacity="1" transform="rotate(270)"/><ellipse rx="3.6" ry="8" cy="-8" fill="#e0b866" opacity="1" transform="rotate(315)"/><circle r="4.5" fill="#7a1f2b"/></g></svg><span>SCROLL<br>&amp; SPEAK</span></div>
+      <div class="f in"></div>
+    </div>
+    <div class="tailf"></div>
+  </div></div>
+  <button class="skip" id="skip" aria-hidden="false">Enter ›</button>
+</div>
+
+<div class="wrap" id="home">
+ <main class="pg">
+  <div class="mast">
+    <div class="seal"><i></i>READ · SPEAK · LEARN<i></i></div>
+    <h1>Scroll &amp; Speak</h1>
+    <p class="ar-q" lang="ar" dir="rtl">الطلاقة ثمرةُ القراءة المتصلة والممارسة اليومية</p>
+    <p class="lede">Choose a subject. A curious passage will rise slowly up the page — read it aloud at a speaker's pace, and leave a little wiser.</p>
+  </div>
+  <div class="div" aria-hidden="true"></div>
+  <div class="row"><button class="btn primary" id="surprise">Surprise me</button><span class="note" id="total"></span></div>
+  <div class="grid" id="grid"></div>
+  <p class="tip">Press Space to pause · tap any word to hear it spoken · turn on “Check me” to see the words you read aloud.</p>
+ </main>
+</div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="panel" id="panel">
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 id="sheetT"></h2><button class="x" id="sheetX" aria-label="Close">×</button></div>
+    <div class="subs" id="subs"></div>
+  </div>
+</div>
+
+<section class="stage" id="stage" aria-label="Reading stage">
+  <div class="orn l" aria-hidden="true"></div><div class="orn r" aria-hidden="true"></div>
+  <div class="sbar"><span class="where" id="where"></span><span class="sp"></span><button class="x" id="close" aria-label="Back to topics">×</button></div>
+  <div class="prog"><i id="bar"></i></div>
+  <div class="vp" id="vp">
+    <div class="txt" id="txt"></div>
+    <div class="rl" id="rl"></div>
+    <div class="count" id="count"></div>
+  </div>
+  <div class="ctl">
+    <button class="play" id="play"><span id="playL">Pause</span></button>
+    <button id="restart" title="Start again (R)"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg><span class="lbl">Restart</span></button>
+    <div class="seg" role="group" aria-label="Speed" id="seg"></div>
+    <button id="listen"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6"/></svg><span class="lbl">Listen</span></button>
+    <button id="mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lbl">Check me</span></button>
+    <button id="next"><span class="lbl">Next</span><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+  <div class="end" id="end"><div class="in">
+    <h2>Well read</h2>
+    <p class="m" id="score"></p>
+    <div class="vocab" id="vocab"></div>
+    <div class="row">
+      <button class="btn primary" id="eNext">New passage</button>
+      <button class="btn" id="eAgain">Read it again</button>
+      <button class="btn" id="eBack">Back to the library</button>
+    </div>
+  </div></div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const IC={
+space:'<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="10.5" ry="3.6" transform="rotate(-20 12 12)"/>',
+body:'<path d="M2 12h4l2.5-6 3.5 12 2.5-6H22"/>',
+history:'<path d="M3 9l9-5 9 5zM4 20h16M6 20V10M10 20V10M14 20V10M18 20V10"/>',
+mind:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+nature:'<path d="M2 14c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 4-2 5-1.2M2 19c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 4-2 5-1.2"/><circle cx="16" cy="6" r="2.5"/>',
+money:'<path d="M3 20h18M6 20v-6M11 20V8M16 20v-9M20 4l-6 5-4-3-6 5"/>',
+lang:'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 10h8"/>',
+tech:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>'};
+
+const DATA=[
+{id:"space",name:"Space",c:"#34406e",subs:[
+ {name:"Planets",items:[
+  {h:"A day longer than a year",p:"On Venus, a single day lasts longer than a whole year. The planet takes about 243 Earth days to spin once on its axis, but only 225 days to travel around the Sun. Stranger still, Venus spins backward compared to most planets, so the Sun rises in the west and sets in the east. Although Mercury is closer to the Sun, Venus is the hottest planet in our solar system. Its thick atmosphere of carbon dioxide traps heat like a blanket, keeping the surface at around 465 degrees Celsius — hot enough to melt lead.",v:[["axis","the imaginary line an object spins around","محور"],["atmosphere","the layer of gases around a planet","الغلاف الجوي"],["trap","to hold something so it cannot escape","يحبس"]]},
+  {h:"The planet that could float",p:"Saturn is the second largest planet, yet it is surprisingly light for its size. Its average density is lower than water, which means that, in theory, it would float in a bathtub big enough to hold it. Its famous rings are made mostly of chunks of ice, some as small as grains of dust and others as big as a house. The rings stretch hundreds of thousands of kilometres across, but in many places they are only about ten metres thick. Some scientists believe the rings are slowly raining down onto the planet and may disappear in the distant future.",v:[["density","how much mass is packed into a space","الكثافة"],["chunk","a thick, solid piece of something","قطعة كبيرة"],["in theory","according to the idea, even if it cannot really happen","نظريًا"]]}]},
+ {name:"Stars & galaxies",items:[
+  {h:"Looking into the past",p:"Every time you look at the night sky, you are looking back in time. Light travels incredibly fast, but space is so huge that light still needs time to reach us. Sunlight takes about eight minutes to arrive, so we always see the Sun as it was eight minutes ago. The Andromeda galaxy, the most distant object most people can see without a telescope, is about two and a half million light years away. The light hitting your eyes from Andromeda tonight left it before the first humans walked on Earth.",v:[["galaxy","a huge group of stars, gas and dust","مجرة"],["distant","far away","بعيد"],["telescope","a tool that makes far objects look closer","تلسكوب"]]},
+  {h:"A teaspoon that weighs a mountain",p:"When a giant star runs out of fuel, it can explode in a supernova and leave behind a neutron star. All that leftover matter is crushed into a ball only about twenty kilometres wide, roughly the size of a city. The material is so dense that a single teaspoon of it would weigh around a billion tonnes on Earth. Some neutron stars spin hundreds of times every second, sending out beams of radio waves that sweep across space like the light from a lighthouse.",v:[["collapse","to fall in on itself suddenly","ينهار"],["leftover","what remains after the rest is gone","متبقٍّ"],["sweep","to move quickly across a wide area","يمسح / يجتاح"]]}]}]},
+{id:"body",name:"Human Body",c:"#8f3328",subs:[
+ {name:"The brain",items:[
+  {h:"The hungriest organ",p:"Your brain makes up only about two percent of your body weight, but it uses roughly twenty percent of your energy. It contains around eighty-six billion nerve cells called neurons, and each one can connect with thousands of others. You may have heard that we only use ten percent of our brains, but that is a myth. Brain scans show that almost every part of the brain is active over the course of a day, even while you are sitting still or sleeping.",v:[["neuron","a cell that carries messages in the brain and nerves","خلية عصبية"],["myth","a popular belief that is not true","خرافة"],["consume","to use up energy or resources","يستهلك"]]},
+  {h:"Why sleep makes you smarter",p:"Sleep is not just rest for the brain; it is a busy work shift. While you sleep, your brain replays what you learned during the day and moves important memories into long-term storage. Researchers have also found that the brain cleans itself more actively during sleep, flushing out waste products that build up while you are awake. This is one reason why studying all night before an exam often works worse than studying less and sleeping well.",v:[["long-term","lasting for a long time","طويل المدى"],["flush out","to wash something away completely","يطرد / يغسل"],["build up","to slowly increase in amount","يتراكم"]]}]},
+ {name:"Body facts",items:[
+  {h:"A body that rebuilds itself",p:"Your stomach is filled with acid strong enough to dissolve metal, so how does it not digest itself? The secret is a thick layer of mucus, along with a lining that constantly renews itself. The cells lining the stomach are replaced every few days. Your bones are rebuilding too: old bone tissue is broken down and new bone is formed all the time, so over about ten years your skeleton is almost completely renewed.",v:[["dissolve","to break down into a liquid","يذيب"],["lining","a layer that covers the inside of something","بطانة"],["renew","to replace something old with something new","يجدّد"]]},
+  {h:"Goosebumps are a leftover",p:"When you feel cold or scared, tiny muscles at the base of each hair tighten and pull the hair upright. The result is goosebumps. For our hairy ancestors, this reflex was useful: raised fur trapped warm air and made an animal look bigger to a threat. Humans no longer have thick fur, so the reaction does almost nothing for us today. Interestingly, many people also get goosebumps when they hear powerful music or a moving speech.",v:[["reflex","an action your body does without thinking","رد فعل لا إرادي"],["ancestor","a family member who lived long before you","سلف / جَدّ"],["threat","something that may cause danger","تهديد"]]}]}]},
+{id:"history",name:"History",c:"#9a6a2a",subs:[
+ {name:"Ancient world",items:[
+  {h:"Cleopatra and the Moon landing",p:"Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid of Giza. The pyramid was completed around 2560 BC, while Cleopatra died in 30 BC — a gap of more than two and a half thousand years. To Cleopatra, the pyramids were already ancient monuments. Another surprising fact is that she came from a Greek-speaking royal family, and she is said to have been the first ruler of that family to learn the Egyptian language.",v:[["monument","a large old structure built to remember something","نُصب / معلم تاريخي"],["era","a long period of history","حقبة"],["ruler","a person who governs a country","حاكم"]]},
+  {h:"Writing began with accounting",p:"The oldest known writing system, called cuneiform, appeared in ancient Mesopotamia more than five thousand years ago. It was not invented to write poems or stories. It was invented to keep records: how much grain was stored, how many sheep someone owned, and who owed what to whom. Scribes pressed marks into soft clay with a cut reed. Ironically, many of these clay tablets survived because the buildings that held them burned down, and the fire baked the clay hard.",v:[["record","written information kept for the future","سجل"],["scribe","a person whose job was writing documents","كاتب / ناسخ"],["ironically","in a surprising way, opposite to what you expect","من المفارقة"]]}]},
+ {name:"Inventions",items:[
+  {h:"The melted chocolate bar",p:"The microwave oven was discovered by accident. In 1945, an engineer named Percy Spencer was working with radar equipment when he noticed that a chocolate bar in his pocket had melted. Curious, he placed popcorn kernels near the machine, and they began to pop. The first commercial microwave oven went on sale soon after, but it was nearly two metres tall and weighed about three hundred and forty kilograms — hardly something you could put on a kitchen counter.",v:[["by accident","without planning it","بالصدفة"],["curious","wanting to know or learn something","فضولي"],["commercial","made to be sold for money","تجاري"]]},
+  {h:"A glue that failed",p:"In 1968, a scientist at the company 3M was trying to create a very strong glue. Instead, he made one so weak that it could be peeled off easily and stuck again. For years, nobody knew what to do with it. Then a colleague who sang in a church choir grew tired of his paper bookmarks falling out of his song book. He used the weak glue to make bookmarks that stayed in place, and the idea that became the Post-it note was born.",v:[["peel off","to remove a thin layer from a surface","يقشّر / ينزع"],["colleague","a person you work with","زميل"],["choir","a group of people who sing together","جوقة"]]}]}]},
+{id:"mind",name:"Psychology",c:"#5e3d6e",subs:[
+ {name:"Habits & mind",items:[
+  {h:"How long a habit really takes",p:"You may have heard that it takes twenty-one days to form a new habit. A well-known study from University College London suggests the truth is more complicated. On average, it took participants about sixty-six days for a new behaviour to become automatic, but the range was huge — from eighteen days to more than two hundred. The good news is that missing a single day did not seriously damage the process. Consistency over time matters more than being perfect.",v:[["automatic","done without needing to think","تلقائي"],["participant","a person who takes part in a study","مشارك"],["consistency","doing something the same way regularly","الاستمرارية"]]},
+  {h:"Why unfinished tasks bother you",p:"In the 1920s, psychologist Bluma Zeigarnik noticed something interesting in a restaurant. The waiters could remember complicated orders perfectly until the bill was paid, and then they forgot them almost immediately. Her research suggested that our minds hold on to unfinished tasks more strongly than finished ones. This is called the Zeigarnik effect. You can use it against procrastination: simply start a task for five minutes, and your brain may keep pulling you back to finish it.",v:[["procrastination","delaying things you should do","المماطلة / التسويف"],["hold on to","to keep something and not let it go","يتمسّك بـ"],["effect","a result or change caused by something","أثر / ظاهرة"]]}]},
+ {name:"People & society",items:[
+  {h:"Nobody is watching as much as you think",p:"Have you ever felt that everyone noticed your mistake or your bad hair day? Psychologists call this the spotlight effect. In one famous experiment, students were asked to wear an embarrassing T-shirt into a room full of people. They guessed that about half of the people would notice it. In reality, only around a quarter did. Most people are far too busy worrying about themselves to pay close attention to you — which can be quite a relief.",v:[["overestimate","to think something is bigger than it really is","يبالغ في التقدير"],["embarrassing","making you feel shy or ashamed","محرج"],["relief","a good feeling when worry goes away","ارتياح"]]},
+  {h:"The limit of friendship",p:"Anthropologist Robin Dunbar proposed that most people can maintain about one hundred and fifty meaningful relationships at one time. This idea is known as Dunbar's number. He also described layers inside that circle: around five very close people, fifteen good friends, fifty friends, and one hundred and fifty people you would happily greet at a party. The limit seems to come from how much time and mental energy real relationships require.",v:[["maintain","to keep something going","يحافظ على"],["layer","one level of something placed over another","طبقة"],["meaningful","important and having real value","ذو معنى"]]}]}]},
+{id:"nature",name:"Nature & Animals",c:"#3f6b4a",subs:[
+ {name:"Ocean",items:[
+  {h:"Three hearts and blue blood",p:"The octopus is one of the strangest animals on the planet. It has three hearts: two pump blood through the gills, and one pumps it around the rest of the body. Its blood is blue because it uses a copper-based molecule to carry oxygen instead of the iron that makes our blood red. Even more remarkable, about two-thirds of an octopus's neurons are in its arms, so each arm can taste, touch and react partly on its own.",v:[["gills","organs that fish use to breathe in water","خياشيم"],["copper","a reddish-brown metal","نحاس"],["remarkable","unusual and worth noticing","مذهل / لافت"]]},
+  {h:"The ocean we barely know",p:"The ocean covers more than seventy percent of our planet, yet only about a quarter of the sea floor has been mapped in detail. In some ways, we have clearer maps of the surface of Mars. The ocean also does something we rarely think about: tiny drifting plants called phytoplankton produce roughly half of the oxygen in the air. So with every second breath you take, you can thank a living thing too small to see with your eyes.",v:[["sea floor","the ground at the bottom of the sea","قاع البحر"],["drift","to move slowly, carried by water or air","ينجرف"],["barely","almost not; only just","بالكاد"]]}]},
+ {name:"Animals",items:[
+  {h:"Crows never forget a face",p:"Crows are some of the smartest birds in the world. Researchers at the University of Washington wore a special mask while catching and tagging wild crows. Years later, whenever someone walked through campus wearing that same mask, crows would scold them loudly. Even more surprising, crows that had never been caught joined in, which suggests the birds had taught each other who the dangerous person was. In other words, crows can hold a grudge and pass it on.",v:[["scold","to speak angrily to someone","يوبّخ"],["grudge","a lasting bad feeling toward someone","ضغينة"],["pass on","to give information to others","ينقل"]]},
+  {h:"The toughest animal alive",p:"Tardigrades, also called water bears, are tiny animals less than a millimetre long. They are found almost everywhere, from mountaintops to the deep sea. When their environment dries out, they curl up, lose almost all their water and enter a dormant state. In this form they can survive extreme cold, intense radiation and even the empty vacuum of space, which scientists tested in 2007. Add a drop of water, and many of them simply wake up and carry on.",v:[["dormant","alive but not active, as if sleeping","خامل / في سبات"],["extreme","very great or very strong","شديد / متطرف"],["vacuum","a space with no air at all","فراغ"]]}]}]},
+{id:"money",name:"Business & Money",c:"#a07a1f",subs:[
+ {name:"Famous companies",items:[
+  {h:"Nintendo started with cards",p:"Long before video games, Nintendo was founded in Kyoto in 1889 to make hand-made playing cards. Over the following decades the company tried many different businesses, including a taxi service and instant rice, and most of them failed. In the 1970s and 1980s it moved into electronic toys and video games, and that change transformed it into one of the most famous entertainment brands in the world. Its story is a classic example of a company finding success by pivoting.",v:[["found","to start an organisation","يؤسّس"],["pivot","to change a business direction","يغيّر الاتجاه / تحوّل"],["transform","to change completely","يحوّل جذريًا"]]},
+  {h:"What IKEA really means",p:"IKEA is not a random word. It is made from the initials of its founder, Ingvar Kamprad, plus the first letters of Elmtaryd, the farm where he grew up, and Agunnaryd, his home village in Sweden. He started the business in 1943, when he was only seventeen. The famous flat-pack idea came years later, when an employee took the legs off a table so it would fit into a car. Flat boxes made furniture cheaper to store and ship.",v:[["initials","the first letters of a person's names","الأحرف الأولى"],["flat-pack","furniture sold in pieces in a flat box","أثاث مفكّك"],["ship","to send goods to customers","يشحن"]]}]},
+ {name:"Money & economics",items:[
+  {h:"China invented paper money",p:"Paper money began in China. During the Tang dynasty, merchants used paper certificates, nicknamed 'flying money', so they did not have to carry heavy coins over long distances. By the eleventh century, the Song government was officially issuing paper currency. When the Venetian traveller Marco Polo visited China in the thirteenth century, he was amazed that people accepted pieces of paper as payment, something almost unheard of in Europe at the time.",v:[["merchant","a person who buys and sells goods","تاجر"],["currency","the money used in a country","عملة"],["issue","to officially produce and give out","يُصدِر"]]},
+  {h:"The decoy that sells",p:"Imagine a magazine offering three choices: online only for fifty-nine dollars, print only for one hundred and twenty-five, or print plus online, also for one hundred and twenty-five. Nobody wants print only, so why is it there? In an experiment by behavioural economist Dan Ariely, most students chose the combined offer. When the print-only option was removed, most switched to the cheaper online-only plan. The useless option was a decoy, making the expensive deal look like a bargain.",v:[["decoy","something used to attract or trick","طُعم / خيار خادع"],["bargain","something bought for less than its value","صفقة رابحة"],["switch","to change from one thing to another","يتحوّل / يبدّل"]]}]}]},
+{id:"lang",name:"Language & Culture",c:"#7a1f3d",subs:[
+ {name:"Words",items:[
+  {h:"English speaks Arabic",p:"English has borrowed many words from Arabic, often through Spanish, Italian or Latin. Sugar comes from sukkar, and coffee comes from qahwa, which passed through Turkish before reaching Europe. Algebra comes from al-jabr, part of the title of a mathematics book by the scholar al-Khwarizmi, and the word algorithm comes from his name. Even the word zero can be traced back to the Arabic sifr, meaning empty. Many words you use every day have travelled a very long way.",v:[["borrow","to take a word from another language","يستعير / يقترض"],["scholar","a person who studies a subject deeply","عالِم"],["trace back","to find where something came from","يتتبّع أصله"]]},
+  {h:"When nice meant foolish",p:"Words change their meaning over time, sometimes completely. The word nice comes from a Latin word meaning ignorant, and in early English it described someone foolish or silly. Over hundreds of years it shifted to mean precise, then pleasant. The word silly took the opposite journey: in Old English it meant happy or blessed, and only much later did it come to mean foolish. Language is always moving, even when we do not notice it.",v:[["ignorant","not knowing things","جاهل"],["shift","to change position or direction","يتحوّل"],["precise","exact and accurate","دقيق"]]}]},
+ {name:"Food & traditions",items:[
+  {h:"Coffee's Yemeni roots",p:"A popular legend says coffee was discovered by an Ethiopian goat herder who noticed his goats dancing after eating red berries. It is a lovely story, but the earliest reliable evidence of coffee drinking comes from Yemen in the fifteenth century. Sufi communities drank it to stay awake during night prayers. From the port of Mocha, coffee spread to Mecca, Cairo and Istanbul, and later to Europe, where coffee houses became centres of conversation and business.",v:[["legend","an old story that may not be true","أسطورة"],["reliable","able to be trusted","موثوق"],["spread","to reach more places or people","ينتشر"]]},
+  {h:"Italy without tomatoes",p:"It is hard to imagine Italian food without tomatoes, but they only arrived in Europe from the Americas in the sixteenth century. Tomatoes belong to the same plant family as some poisonous species, so many Europeans were suspicious of them and grew them mainly as decorative plants. It took a long time for tomato sauce to become a normal part of Italian cooking. Pasta with tomato sauce, now a national classic, only became common around two hundred years ago.",v:[["suspicious","not trusting something","متشكّك / مرتاب"],["decorative","used to make a place look nice","للزينة"],["species","a group of similar living things","نوع (كائنات حية)"]]}]}]},
+{id:"tech",name:"Technology",c:"#2f5d6b",subs:[
+ {name:"The internet",items:[
+  {h:"The internet lives under the sea",p:"Many people imagine that the internet travels through satellites, but almost all data between continents actually moves through cables lying on the ocean floor. Hundreds of these cables connect the world, and many are only about as thick as a garden hose. Inside them, light carries information through glass fibres at incredible speed. The cables are surprisingly vulnerable: ship anchors and earthquakes damage them regularly, and sharks have even been filmed biting them.",v:[["satellite","a machine that moves around the Earth in space","قمر صناعي"],["fibre","a thin thread","ليف / ألياف"],["vulnerable","easy to damage or hurt","معرّض للخطر / هش"]]},
+  {h:"The first computer bug",p:"In 1947, engineers working on the Harvard Mark II computer found a problem. When they looked inside the machine, they discovered a real moth trapped in one of its parts. They taped the insect into their logbook with a note describing it as the 'first actual case of bug being found'. Engineers had already used the word bug for technical problems, but this story, often linked to computer pioneer Grace Hopper's team, helped make the word famous in computing.",v:[["moth","an insect similar to a butterfly that flies at night","عثّة / فراشة ليلية"],["logbook","a book for writing down daily events","دفتر السجلات"],["pioneer","one of the first people to do something","رائد"]]}]},
+ {name:"Computers & AI",items:[
+  {h:"More power than Apollo",p:"The computer that guided the Apollo astronauts to the Moon had only about four kilobytes of memory for working data. Its processor ran at a speed thousands of times slower than a modern smartphone. Today, even a cheap phone has millions of times more memory than that historic machine. Yet with careful engineering and brilliant programmers, that tiny computer helped land humans on the Moon — a reminder that clever thinking can matter more than raw power.",v:[["guide","to show the way or direct","يوجّه / يرشد"],["processor","the part of a computer that does calculations","معالج"],["raw","basic, without anything added","خام"]]},
+  {h:"The imitation game",p:"In 1950, British mathematician Alan Turing asked a bold question: can machines think? Instead of trying to define thinking, he suggested a test he called the imitation game. A human judge chats in writing with both a person and a machine without seeing either. If the judge cannot reliably tell which one is the machine, the machine passes. Today it is known as the Turing test, and it is still discussed whenever people debate artificial intelligence.",v:[["imitate","to copy the way someone acts or speaks","يقلّد"],["bold","brave and confident","جريء"],["debate","to discuss different opinions","يناقش / يتجادل"]]}]}]}
+];
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const SPK='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6"/></svg>';
+let store={};try{store=window.localStorage||{}}catch(e){}
+const get=k=>{try{return store.getItem?store.getItem(k):null}catch(e){return null}};
+const set=(k,v)=>{try{store.setItem&&store.setItem(k,v)}catch(e){}};
+
+const count=c=>c.subs.reduce((a,s)=>a+s.items.length,0);
+$("total").textContent=DATA.reduce((a,c)=>a+count(c),0)+" paragraphs in "+DATA.length+" topics";
+$("grid").innerHTML=DATA.map(c=>`<button class="cat" data-c="${c.id}" style="--c:${c.c}"><span class="ic"><svg viewBox="0 0 24 24">${IC[c.id]}</svg></span><b>${esc(c.name)}</b><small>${c.subs.map(s=>esc(s.name)).join(" · ")}</small></button>`).join("");
+
+/* sheet */
+let curCat=null;
+function openSheet(c){curCat=c;$("sheetT").textContent=c.name;$("panel").style.setProperty("--c",c.c);
+  $("subs").innerHTML=`<button class="sub" data-s="-1">Anything in ${esc(c.name)}<span>${count(c)} paragraphs</span></button>`+c.subs.map((s,i)=>`<button class="sub" data-s="${i}">${esc(s.name)}<span>${s.items.length} paragraphs</span></button>`).join("");
+  $("sheet").classList.add("on");$("subs").querySelector("button").focus()}
+const closeSheet=()=>$("sheet").classList.remove("on");
+$("grid").addEventListener("click",e=>{const b=e.target.closest(".cat");if(b)openSheet(DATA.find(c=>c.id===b.dataset.c))});
+$("sheetX").onclick=closeSheet;$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+$("subs").addEventListener("click",e=>{const b=e.target.closest(".sub");if(!b)return;closeSheet();choose(curCat,+b.dataset.s)});
+$("surprise").onclick=()=>choose(DATA[Math.floor(Math.random()*DATA.length)],-1);
+
+/* picking */
+const seen=new Set();let pick=null,sel={cat:null,sub:-1};
+function choose(cat,sub){sel={cat,sub};const pool=[];
+  cat.subs.forEach((s,si)=>{if(sub<0||sub===si)s.items.forEach(it=>pool.push({cat,s,it}))});
+  let fresh=pool.filter(x=>!seen.has(x.it)&&x.it!==(pick&&pick.it));
+  if(!fresh.length){pool.forEach(x=>seen.delete(x.it));fresh=pool.filter(x=>x.it!==(pick&&pick.it));if(!fresh.length)fresh=pool}
+  pick=fresh[Math.floor(Math.random()*fresh.length)];seen.add(pick.it);startReading()}
+
+/* reader */
+const SPEEDS=[["Slow",110],["Normal",140],["Fast",170]];
+let wpm=+get("wpm")||140;
+const renderSeg=()=>{$("seg").innerHTML=SPEEDS.map(([n,v])=>`<button data-v="${v}" aria-pressed="${v===wpm}">${n}</button>`).join("")};
+renderSeg();
+let words=[],toks=[],tops=[],lh=0,lineY=0,y0=0,dist=0,dur=1,el=0,playing=false,last=0,raf=0,curLine=-1,ended=false,timers=[];
+const st=$("stage"),txt=$("txt"),vp=$("vp");
+
+function startReading(){
+  stopAll();const {cat,s,it}=pick;st.style.setProperty("--c",cat.c);
+  $("where").innerHTML=`<em>${esc(cat.name)}</em> · ${esc(s.name)}`;
+  toks=it.p.split(/\s+/);words=toks.map(t=>t.toLowerCase().replace(/[^a-z0-9']/g,""));
+  txt.innerHTML=`<h3>${esc(it.h)}</h3>`+toks.map((t,i)=>`<span class="w" data-i="${i}">${esc(t)}</span>`).join(" ");
+  $("end").classList.remove("on");st.classList.add("on");document.body.style.overflow="hidden";
+  saidSet.clear();ptr=0;ended=false;el=0;measure();place();countdown()}
+
+function measure(){
+  const sp=[...txt.querySelectorAll(".w")];lineY=Math.round(vp.clientHeight*0.42);$("rl").style.top=lineY+"px";
+  lh=parseFloat(getComputedStyle(txt).lineHeight)||40;
+  const off=sp[0]?sp[0].offsetTop:0;tops=sp.map(s=>s.offsetTop);
+  const lastTop=tops[tops.length-1]||0;
+  y0=lineY-off-lh*0.5;dist=Math.max(lastTop-off,1);
+  const frac=dur?el/dur:0;dur=toks.length/wpm*60*1000;el=frac*dur}
+function place(){
+  const p=Math.min(el/dur,1),y=y0-dist*p;txt.style.transform=`translateY(${y}px)`;$("bar").style.width=(p*100)+"%";
+  const cy=lineY-y-lh*0.5;let line=-1;
+  const sp=txt.querySelectorAll(".w");
+  /* find the line whose top is closest to cy */
+  let best=1e9;for(const t of new Set(tops)){const d=Math.abs(t-cy);if(d<best){best=d;line=t}}
+  if(line!==curLine){curLine=line;sp.forEach((s,i)=>{s.classList.toggle("now",tops[i]===line);s.classList.toggle("done",tops[i]<line)})}
+  if(p>=1&&!ended){ended=true;setPlay(false);timers.push(setTimeout(showEnd,900))}}
+function tick(t){if(!playing)return;el+=t-last;last=t;place();raf=requestAnimationFrame(tick)}
+function setPlay(on){playing=on;$("playL").textContent=on?"Pause":(ended?"Done":"Play");
+  if(on){if(ended){el=0;ended=false}last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}else cancelAnimationFrame(raf)}
+function countdown(){setPlay(false);$("playL").textContent="Pause";const c=$("count");let n=3;c.textContent=n;c.classList.add("on");
+  const step=()=>{n--;if(n>0){c.textContent=n;timers.push(setTimeout(step,700))}else{c.classList.remove("on");setPlay(true)}};
+  timers.push(setTimeout(step,700))}
+function stopAll(){setPlay(false);timers.forEach(clearTimeout);timers=[];$("count").classList.remove("on");curLine=-1;try{speechSynthesis.cancel()}catch(e){}listening=false;$("listen").classList.remove("on")}
+
+$("play").onclick=()=>{if($("count").classList.contains("on"))return;setPlay(!playing)};
+$("restart").onclick=()=>{stopAll();el=0;ended=false;saidSet.clear();ptr=0;txt.querySelectorAll(".said").forEach(s=>s.classList.remove("said"));place();countdown()};
+$("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;wpm=+b.dataset.v;set("wpm",wpm);renderSeg();measure();place()});
+$("next").onclick=()=>choose(sel.cat,sel.sub);
+$("eNext").onclick=()=>choose(sel.cat,sel.sub);
+$("eAgain").onclick=()=>startReading();
+function close(){stopAll();stopMic();st.classList.remove("on");document.body.style.overflow=""}
+$("close").onclick=close;$("eBack").onclick=close;
+new ResizeObserver(()=>{if(st.classList.contains("on")){measure();curLine=-1;place()}}).observe(vp);
+
+/* speech out */
+function speak(text,rate){try{const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=rate||.9;
+  const v=speechSynthesis.getVoices().find(v=>/^en(-|_)US/i.test(v.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);return u}
+  catch(e){toast("Your browser can't play speech here.");return null}}
+txt.addEventListener("click",e=>{const w=e.target.closest(".w");if(!w)return;setPlay(false);speak(toks[+w.dataset.i].replace(/[^A-Za-z0-9'\-]/g,""),.8)});
+let listening=false;
+$("listen").onclick=()=>{if(listening){stopAll();return}setPlay(false);const u=speak(pick.it.p,.95);if(!u)return;listening=true;$("listen").classList.add("on");
+  u.onend=()=>{listening=false;$("listen").classList.remove("on")}};
+
+/* speech in */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,micOn=false,ptr=0;const saidSet=new Set();
+function markSaid(heard){
+  for(const h of heard){for(let j=ptr;j<Math.min(ptr+6,words.length);j++){if(words[j]&&words[j]===h){saidSet.add(j);txt.querySelector(`.w[data-i="${j}"]`)?.classList.add("said");ptr=j+1;break}}}}
+function stopMic(){micOn=false;$("mic").classList.remove("on");try{rec&&rec.stop()}catch(e){}}
+$("mic").onclick=()=>{
+  if(micOn){stopMic();return}
+  if(!SR){toast("“Check me” needs Chrome or Edge. Other browsers don't support speech recognition yet.");return}
+  try{rec=new SR();rec.lang="en-US";rec.continuous=true;rec.interimResults=true;let done=0;
+    rec.onresult=ev=>{for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];
+      const ws=r[0].transcript.toLowerCase().replace(/[^a-z0-9'\s]/g,"").split(/\s+/).filter(Boolean);markSaid(ws)}};
+    rec.onerror=ev=>{if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){stopMic();toast("The microphone is blocked on this page. Open the site from its own web link (for example on Netlify) in Chrome and allow the microphone.")}};
+    rec.onend=()=>{if(micOn){try{rec.start()}catch(e){}}};
+    rec.start();micOn=true;$("mic").classList.add("on");toast("Listening… read out loud. Words you say get a green underline.")}
+  catch(e){toast("The microphone isn't available here.")}};
+
+/* end */
+function showEnd(){const it=pick.it;
+  $("score").textContent=saidSet.size?`You said ${saidSet.size} of ${toks.length} words clearly. Here are three words from the paragraph:`:"Here are three useful words from the paragraph. Tap the speaker to hear them.";
+  $("vocab").innerHTML=it.v.map(([w,en,ar],i)=>`<div class="vc"><div class="h"><b>${esc(w)}</b><button class="say" data-k="${i}" aria-label="Hear ${esc(w)}">${SPK}</button></div><div class="ar" dir="rtl" lang="ar">${esc(ar)}</div><div class="en">${esc(en)}</div></div>`).join("");
+  $("end").classList.add("on");$("eNext").focus()}
+$("vocab").addEventListener("click",e=>{const b=e.target.closest(".say");if(b)speak(pick.it.v[+b.dataset.k][0],.8)});
+
+let tt=0;function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),4200)}
+
+document.addEventListener("keydown",e=>{
+  if($("sheet").classList.contains("on")&&e.key==="Escape"){closeSheet();return}
+  if(!st.classList.contains("on"))return;
+  if(e.key==="Escape")close();
+  else if(e.code==="Space"&&!$("end").classList.contains("on")&&!e.target.closest("button")){e.preventDefault();$("play").click()}
+  else if(e.key==="r"||e.key==="R")$("restart").click()});
+try{speechSynthesis.getVoices()}catch(e){}
+
+/* intro: the opening book */
+(function(){
+  const intro=$("intro"),book=$("book"),front=$("front"),lv=$("leaves");
+  const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const N=16,FLIP=11;let tm=[],gone=false;
+  const W=book.offsetWidth||300,T=W*.2;
+  const leaves=[];
+  for(let i=0;i<N;i++){const d=document.createElement("div");d.className="leaf";d.dataset.z=(T*(i+1)/(N+1)).toFixed(1);
+    d.style.transform=`translateZ(${d.dataset.z}px) rotateY(0deg)`;lv.appendChild(d);leaves.push(d)}
+  lv.style.cssText="position:absolute;inset:0;transform-style:preserve-3d";
+  front.style.transform=`translateZ(${T}px) rotateY(0deg)`;
+  function finish(){if(gone)return;gone=true;tm.forEach(clearTimeout);intro.classList.add("out");setTimeout(()=>intro.remove(),1100)}
+  $("skip").onclick=finish;
+  document.addEventListener("keydown",e=>{if(!gone&&(e.key==="Enter"||e.key==="Escape"))finish()},{once:false});
+  if(reduce){intro.remove();gone=true;return}
+  const at=(ms,f)=>tm.push(setTimeout(f,ms));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>intro.classList.add("p1")));
+  at(1900,()=>intro.classList.add("p2"));
+  at(3100,()=>{intro.classList.add("p3");front.style.transform="translateZ(.5px) rotateY(-180deg)"});
+  let t=3900;
+  for(let k=0;k<FLIP;k++){const leaf=leaves[N-1-k],z=(1+(k+1)*T/N).toFixed(1);
+    at(t,()=>{leaf.style.transitionDuration=(0.7+Math.random()*.35)+"s";leaf.style.transform=`translateZ(${z}px) rotateY(-180deg)`});
+    t+=110+Math.random()*90}
+  at(4400,()=>intro.classList.add("q"));
+  at(t+2300,()=>intro.classList.add("zoom"));
+  at(t+2900,finish);
+})();
+}
+</script>
+</body>
+</html>
