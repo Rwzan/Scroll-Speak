@@ -92,6 +92,7 @@ scroll-speak/
 │   │   │   └── SaveNudge.tsx        # Small, dismissible "Sign in to save this" prompt
 │   │   └── reader/
 │   │       ├── reader.module.css    # Stage styles ported from the legacy CSS
+│   │       ├── messages.ts          # Speech error and status messages
 │   │       ├── ReaderStage.tsx      # Composition root for reading (§3)
 │   │       ├── StageFallback.tsx    # Empty dark stage: Suspense fallback / App Shell
 │   │       ├── Teleprompter.tsx     # Viewport, reading line, word spans
@@ -119,7 +120,7 @@ scroll-speak/
 │   │   │   ├── lines.ts             # nearest-line lookup for highlighting
 │   │   │   └── engine.ts            # TeleprompterEngine: rAF loop, writes to the DOM (framework-free)
 │   │   ├── speech/
-│   │   │   └── matchWords.ts        # Spoken-word matcher (today's `markSaid` look-ahead window)
+│   │   │   └── matchWords.ts        # matchWords (legacy markSaid) + SpokenWordTracker for interim results
 │   │   ├── ai/
 │   │   │   ├── model.ts             # google(GEMINI_MODEL); one place to swap models
 │   │   │   ├── prompts.ts           # System + user prompt builders
@@ -387,7 +388,10 @@ All of these get Vitest unit tests. This is where regressions show up when peopl
 ### 3.4 Speech hooks
 
 - `useSpeechSynthesis` picks an `en-US` voice once `voiceschanged` fires, and exposes `supported`. Tapping a word pauses the teleprompter and speaks the cleaned token at rate 0.8, as today.
-- `useSpeechRecognition` wraps `SpeechRecognition` / `webkitSpeechRecognition` and passes transcripts to `matchWords(tokens, pointer, heard)`. This is today's `markSaid` (look ahead 6 words from the pointer), moved into a pure function with tests. It exposes `error` values (`not-allowed`, `unsupported`, …) that the UI shows as toasts. The rest of the reader keeps working when recognition is unavailable.
+- `useSpeechRecognition` wraps `SpeechRecognition` / `webkitSpeechRecognition` and passes transcripts to `matchWords(tokens, pointer, heard)`. This is today's `markSaid` (look ahead 6 words from the pointer), moved into a pure function with tests. It reports problems (`unsupported`, `blocked`, `no-microphone`, `network`, `unavailable`) that the UI shows as toasts. The rest of the reader keeps working when recognition is unavailable.
+- **Interim results:** with `interimResults` on, the browser re-sends a growing transcript ("on" → "on venus" → …). The legacy app matched the whole transcript each time, so words it had already matched were searched for again further ahead and could underline the wrong word (e.g. the second "a"). `SpokenWordTracker` remembers how many words of each result it has used. It holds back the last word of an interim result, which often still changes, and uses everything in a final one.
+- **Marks on the page:** like the engine's highlighting, recognised words get `data-said` set directly on their spans, so the text block does not re-render. Restart (button or R) cancels speech, clears the marks and resets matching, as the legacy `stopAll()` did. Leaving the reader stops speech and recognition (hook clean-up).
+- **Toasts** (shadcn Sonner) appear top-center, below the reader's top bar, with the legacy parchment look. At the bottom they covered the Play/Pause button for 4 seconds, which an end-to-end test now guards against on desktop and mobile.
 
 ### 3.5 Where AI passages enter
 
@@ -519,6 +523,7 @@ Each phase ends with something that can be checked on its own. Don't start the n
 ### Phase 3: Speech
 - `useSpeechSynthesis` (tap a word, Listen) and `useSpeechRecognition` (Check me), with `matchWords` unit tests.
 - **Done when:** the manual checklist steps 5–8 from the README pass in Chrome or Edge, and a browser without recognition shows a toast and nothing breaks.
+- ✅ **Done (automated part).** End-to-end tests use fake Web Speech APIs. They cover tapping a word (pauses, speaks at rate 0.8), Listen (whole passage at 0.95, stops on a second press or when finished), Check me (underlines, interim handling, restart clears it), a blocked microphone, a browser without recognition, clean-up when leaving, and toasts never covering the controls. Real voices and microphones still need the manual check in Chrome or Edge, because headless browsers cannot speak or listen.
 
 ### Phase 4: Home, intro and end screen
 - `BookIntro`, `TopicGrid`, `SubtopicSheet`, "Surprise me", the no-repeat picker (`seen` set), `EndScreen` with vocabulary audio, and Next/Previous.

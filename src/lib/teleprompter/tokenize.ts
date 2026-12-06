@@ -9,14 +9,17 @@ export type Token = {
   paragraph: number;
 };
 
-/** Same rule as the legacy app's `words` array. */
+/**
+ * The legacy app's `words` rule, plus curly apostrophes read as straight ones
+ * (so "world’s" matches the recognised "world's").
+ */
 export function normalizeWord(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9']/g, "");
+  return text.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9']/g, "");
 }
 
-/** What to send to speech synthesis when a single word is tapped (legacy rule). */
+/** What to send to speech synthesis when a word is tapped (legacy rule; curly apostrophes become '). */
 export function speakableWord(text: string): string {
-  return text.replace(/[^A-Za-z0-9'\-]/g, "");
+  return text.replace(/[’‘]/g, "'").replace(/[^A-Za-z0-9'\-]/g, "");
 }
 
 export function tokenize(paragraphs: readonly string[]): Token[] {

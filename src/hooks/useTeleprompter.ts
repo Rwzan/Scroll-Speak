@@ -12,6 +12,8 @@ type Options = {
   onExit?: () => void;
   /** Called END_DELAY_MS after the last line is reached (the legacy end-screen delay). */
   onEnded?: () => void;
+  /** Called on every restart (button or R key), before the countdown starts again. */
+  onRestart?: () => void;
 };
 
 /** Countdown 3 → 2 → 1 → done, one step every COUNTDOWN_STEP_MS. Timer ids go into `timers`. */
@@ -40,7 +42,7 @@ function clearTimers(timers: number[]) {
  *
  * Mount the component with `key={passage.id}` so a new passage starts fresh.
  */
-export function useTeleprompter({ wpm, onExit, onEnded }: Options) {
+export function useTeleprompter({ wpm, onExit, onEnded, onRestart }: Options) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<HTMLDivElement>(null);
@@ -50,6 +52,12 @@ export function useTeleprompter({ wpm, onExit, onEnded }: Options) {
 
   const [status, setStatus] = useState<TeleprompterStatus>("countdown");
   const [count, setCount] = useState(COUNTDOWN_FROM);
+
+  // Latest onRestart for the stable restart() callback.
+  const onRestartRef = useRef(onRestart);
+  useEffect(() => {
+    onRestartRef.current = onRestart;
+  });
 
   const initialWpm = useEffectEvent(() => wpm);
   const handleEnd = useEffectEvent(() => {
@@ -129,6 +137,7 @@ export function useTeleprompter({ wpm, onExit, onEnded }: Options) {
     const timers = timersRef.current;
     clearTimers(timers);
     engine.reset();
+    onRestartRef.current?.();
     setCount(COUNTDOWN_FROM);
     setStatus("countdown");
     scheduleCountdown(timers, setCount, () => {
