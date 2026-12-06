@@ -91,7 +91,9 @@ scroll-speak/
 │   │   │   ├── SignInButtons.tsx
 │   │   │   └── SaveNudge.tsx        # Small, dismissible "Sign in to save this" prompt
 │   │   └── reader/
+│   │       ├── reader.module.css    # Stage styles ported from the legacy CSS
 │   │       ├── ReaderStage.tsx      # Composition root for reading (§3)
+│   │       ├── StageFallback.tsx    # Empty dark stage: Suspense fallback / App Shell
 │   │       ├── Teleprompter.tsx     # Viewport, reading line, word spans
 │   │       ├── ReaderControls.tsx   # Play/pause, restart, speed, listen, mic
 │   │       ├── ProgressBar.tsx
@@ -114,7 +116,8 @@ scroll-speak/
 │   │   ├── teleprompter/
 │   │   │   ├── tokenize.ts          # paragraphs → tokens with global word indices
 │   │   │   ├── timing.ts            # duration(wpm), progress → translateY
-│   │   │   └── lines.ts             # nearest-line lookup for highlighting
+│   │   │   ├── lines.ts             # nearest-line lookup for highlighting
+│   │   │   └── engine.ts            # TeleprompterEngine: rAF loop, writes to the DOM (framework-free)
 │   │   ├── speech/
 │   │   │   └── matchWords.ts        # Spoken-word matcher (today's `markSaid` look-ahead window)
 │   │   ├── ai/
@@ -374,10 +377,12 @@ All of these get Vitest unit tests. This is where regressions show up when peopl
 - **Render once.** `<Teleprompter>` renders each token as `<span data-i={index}>`, with paragraph breaks between groups. It re-renders only when the passage or `saidIndices` changes.
 - **Animate through refs.** The `requestAnimationFrame` loop keeps `elapsed`, `lastTs` and `rafId` in `useRef` and writes `textRef.current.style.transform` and the progress bar width directly. React state changes only for coarse events: `status` (`idle | countdown | playing | paused | ended`) and the current line index.
 - **Measure** span `offsetTop`s and the reading-line position (42% of viewport height, as today) on mount, on font load (`document.fonts.ready`), and through a `ResizeObserver`. Call `rescaleElapsed` when the speed changes.
-- **Line highlighting** toggles a `data-active-line` attribute on the affected spans. This avoids re-rendering hundreds of spans.
+- **Line highlighting** sets `data-state="done" | "now" | "ahead"` on each word span, and only when the current line changes. This avoids re-rendering hundreds of spans.
+- **The engine** (`lib/teleprompter/engine.ts`) is a small class with `measure`, `place`, `play`, `pause`, `reset` and `setWpm`, ported from the legacy functions. `useTeleprompter` creates it in an effect and connects it to React state.
 - **Clean up.** Cancel the rAF loop and timers, call `speechSynthesis.cancel()` and stop recognition on unmount and on route change. This replaces today's `stopAll()`.
 - **Keyboard:** `Space`, `R` and `Escape` are registered in the hook while the stage is mounted.
-- **Reduced motion:** `prefers-reduced-motion` skips the countdown animation. Scrolling stays, because the user starts it.
+- **Reduced motion:** `prefers-reduced-motion` turns off the word colour transition. The 3-2-1 countdown and the scrolling stay, as in the legacy app: they are timing the user controls, not decorative motion.
+- **Route and instant navigation:** `/read/[passageId]` reads `params` inside `<Suspense>` with `StageFallback` as the fallback. That is what this Next.js version's instant-navigation check expects, and every passage link shares one App Shell (the empty dark stage). `generateStaticParams` prerenders all curated passages, so a page load gets the full passage in the HTML. An unknown id renders the 404 page. Because the response is streamed, the HTTP status is 200 and Next.js adds `noindex`.
 
 ### 3.4 Speech hooks
 
@@ -509,6 +514,7 @@ Each phase ends with something that can be checked on its own. Don't start the n
 - `lib/teleprompter/*` with unit tests, then `useTeleprompter`, `<Teleprompter>`, `<ReaderControls>`, `<ProgressBar>`, `<Countdown>`.
 - `/read/[passageId]` renders a curated passage.
 - **Done when:** play, pause, restart, the three speeds, keyboard shortcuts and resizing behave like `legacy/index.html` side by side, and a Playwright test covers play → pause → restart → end.
+- ✅ **Done.** Desktop and mobile screenshots of the new reader and the legacy app match at the same point in a passage. Playwright tests (with a fake clock) cover the countdown, play, pause, restart, the end, "Done" playing again, Space/R/Escape, speed and its persistence, the 404 page and links from the home page. CI runs them against the production build. Until Phase 4, the home page is a plain list of passages.
 
 ### Phase 3: Speech
 - `useSpeechSynthesis` (tap a word, Listen) and `useSpeechRecognition` (Check me), with `matchWords` unit tests.
