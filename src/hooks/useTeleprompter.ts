@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { TeleprompterEngine } from "@/lib/teleprompter/engine";
 import { COUNTDOWN_FROM, COUNTDOWN_STEP_MS, END_DELAY_MS } from "@/lib/teleprompter/timing";
 
@@ -14,6 +14,8 @@ type Options = {
   onEnded?: () => void;
   /** Called on every restart (button or R key), before the countdown starts again. */
   onRestart?: () => void;
+  /** Space plays/pauses unless this is false (the legacy app ignored Space on the end screen). */
+  spaceToggles?: boolean;
 };
 
 /** Countdown 3 → 2 → 1 → done, one step every COUNTDOWN_STEP_MS. Timer ids go into `timers`. */
@@ -42,7 +44,7 @@ function clearTimers(timers: number[]) {
  *
  * Mount the component with `key={passage.id}` so a new passage starts fresh.
  */
-export function useTeleprompter({ wpm, onExit, onEnded, onRestart }: Options) {
+export function useTeleprompter({ wpm, onExit, onEnded, onRestart, spaceToggles = true }: Options) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<HTMLDivElement>(null);
@@ -102,6 +104,17 @@ export function useTeleprompter({ wpm, onExit, onEnded, onRestart }: Options) {
     };
   }, []);
 
+  // Next.js keeps visited pages alive in a hidden <Activity>: effects clean up
+  // but state survives. Reset it when the page is hidden, so coming back
+  // (browser Back) starts the passage fresh, as reopening it did in the legacy app.
+  useLayoutEffect(
+    () => () => {
+      setStatus("countdown");
+      setCount(COUNTDOWN_FROM);
+    },
+    [],
+  );
+
   // Speed changes keep the reader at the same place in the text.
   useEffect(() => {
     engineRef.current?.setWpm(wpm);
@@ -153,7 +166,7 @@ export function useTeleprompter({ wpm, onExit, onEnded, onRestart }: Options) {
 
     if (e.key === "Escape") {
       onExit?.();
-    } else if (e.code === "Space" && !target?.closest("button, a")) {
+    } else if (e.code === "Space" && spaceToggles && !target?.closest("button, a")) {
       e.preventDefault();
       toggle();
     } else if (e.key === "r" || e.key === "R") {

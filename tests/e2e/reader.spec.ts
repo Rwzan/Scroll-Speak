@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { freezeClock } from "./fakes";
 
 /**
  * Reader flow with a fake clock: timers, requestAnimationFrame and
@@ -17,7 +18,7 @@ const progressPercent = async (page: Page) =>
 
 /** Waits until React has hydrated and the engine has placed the text (it writes the bar width). */
 async function openReader(page: Page, path = PASSAGE) {
-  await page.clock.install();
+  await freezeClock(page);
   await page.goto(path);
   await expect(progress(page)).toHaveAttribute("style", /width/);
 }
@@ -55,18 +56,14 @@ test("countdown, play, pause, restart and end", async ({ page }) => {
   await expect(page.getByTestId("countdown")).toHaveText("3");
   expect(await progressPercent(page)).toBe(0);
 
-  // Run to the end
+  // Run to the end: "Done", full progress, then the end screen covers the stage
+  // (end-screen.spec.ts tests what is on it)
   await page.clock.runFor(COUNTDOWN_MS);
   await page.clock.runFor(60_000);
   await expect(playButton(page)).toHaveText("Done");
   await expect(stage(page)).toHaveAttribute("data-status", "ended");
   expect(await progressPercent(page)).toBe(100);
-
-  // "Done" plays again from the top, without a countdown (legacy behaviour)
-  await playButton(page).click();
-  await expect(stage(page)).toHaveAttribute("data-status", "playing");
-  await page.clock.runFor(1000);
-  expect(await progressPercent(page)).toBeLessThan(10);
+  await expect(page.getByRole("region", { name: "Well read" })).toBeVisible();
 });
 
 test("keyboard: Space toggles, R restarts, Escape goes home", async ({ page }) => {
@@ -115,12 +112,4 @@ test("unknown passage shows the not-found page and is not indexed", async ({ pag
   await expect(page.getByText("This page could not be found.")).toBeVisible();
   await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
   await expect(page.getByRole("region", { name: "Reading stage" })).toHaveCount(0);
-});
-
-test("home page lists every passage and links to the reader", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("navigation", { name: "Passages" }).getByRole("link")).toHaveCount(32);
-  await page.getByRole("link", { name: "A day longer than a year" }).click();
-  await expect(page).toHaveURL(PASSAGE);
-  await expect(page.getByRole("heading", { name: "A day longer than a year" })).toBeVisible();
 });

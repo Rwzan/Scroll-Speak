@@ -1,0 +1,119 @@
+import { expect, type Page } from "@playwright/test";
+
+/**
+ * Fake Web Speech APIs for end-to-end tests: headless Chromium cannot really
+ * speak or listen. The fakes record what the app asks for and let a test play
+ * back recognition results and errors.
+ */
+
+export type FakeOptions = { recognition: boolean };
+
+declare global {
+  interface Window {
+    __speech: { spoken: { text: string; rate: number; lang: string }[]; cancelled: number };
+    __finishSpeech: () => void;
+    __say: (resultIndex: number, transcript: string, isFinal: boolean) => void;
+    __failRecognition: (error: string) => void;
+    __recognition: () => { started: boolean; aborted: boolean } | null;
+  }
+}
+
+export async function installFakes(page: Page, { recognition }: FakeOptions) {
+  await page.addInitScript(
+    ({ recognition }) => {
+      let current: SpeechSynthesisUtterance | null = null;
+      window.__speech = { spoken: [], cancelled: 0 };
+      const end = (u: SpeechSynthesisUtterance | null) => u?.onend?.(new Event("end") as SpeechSynthesisEvent);
+      Object.defineProperty(window, "speechSynthesis", {
+        configurable: true,
+        value: {
+          speak(u: SpeechSynthesisUtterance) {
+            window.__speech.spoken.push({ text: u.text, rate: u.rate, lang: u.lang });
+            current = u;
+          },
+          cancel() {
+            window.__speech.cancelled++;
+            const u = current;
+            current = null;
+            end(u); // browsers fire end/error for a cancelled utterance
+          },
+          getVoices: () => [],
+          addEventListener() {},
+          removeEventListener() {},
+        },
+      });
+      window.__finishSpeech = () => {
+        const u = current;
+        current = null;
+        end(u);
+      };
+
+      type Fake = {
+        started: boolean;
+        aborted: boolean;
+        onresult: ((e: unknown) => void) | null;
+        onerror: ((e: unknown) => void) | null;
+        onend: (() => void) | null;
+      };
+      let active: Fake | null = null;
+      const setActive = (rec: Fake) => {
+        active = rec;
+      };
+      class FakeRecognition implements Fake {
+        started = false;
+        aborted = false;
+        onresult: Fake["onresult"] = null;
+        onerror: Fake["onerror"] = null;
+        onend: Fake["onend"] = null;
+        lang = "";
+        continuous = false;
+        interimResults = false;
+        start() {
+          this.started = true;
+          setActive(this);
+        }
+        stop() {
+          this.started = false;
+          this.onend?.();
+        }
+        abort() {
+          this.started = false;
+          this.aborted = true;
+        }
+      }
+      const value = recognition ? FakeRecognition : undefined;
+      Object.defineProperty(window, "SpeechRecognition", { configurable: true, value });
+      Object.defineProperty(window, "webkitSpeechRecognition", { configurable: true, value });
+      window.__recognition = () => active;
+      window.__say = (resultIndex, transcript, isFinal) => {
+        const results = Array.from({ length: resultIndex + 1 }, (_, i) =>
+          Object.assign([{ transcript: i === resultIndex ? transcript : "", confidence: 1 }], {
+            isFinal: i === resultIndex ? isFinal : true,
+          }),
+        );
+        active?.onresult?.({ resultIndex, results });
+      };
+      window.__failRecognition = (error) => active?.onerror?.({ error, message: "" });
+    },
+    { recognition },
+  );
+}
+
+
+/**
+ * Installs Playwright's fake clock and pauses it, before the page loads.
+ * `clock.install()` alone keeps time flowing in real time, so a slow page load
+ * (e.g. a dev-server compile) could let the countdown move on before the test
+ * looks. Paused, timers and animation frames only advance with `clock.runFor`.
+ */
+export async function freezeClock(page: Page) {
+  const start = new Date("2026-01-01T09:00:00Z");
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 1000));
+}
+
+/** Sonner shows toasts on its own timers, so with a frozen clock it needs a moment. */
+export async function expectToast(page: Page, text: string) {
+  await page.clock.runFor(100);
+  await expect(page.getByText(text)).toBeVisible();
+}

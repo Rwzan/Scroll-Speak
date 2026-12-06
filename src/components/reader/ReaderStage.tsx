@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { useReadingSpeed } from "@/hooks/useReadingSpeed";
 import { useSpeechRecognition, type RecognitionProblem } from "@/hooks/useSpeechRecognition";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { useTeleprompter } from "@/hooks/useTeleprompter";
+import { selectionFor } from "@/lib/picker";
+import { choosePassage, getSelection, markSeen } from "@/lib/reading-session";
 import type { Passage } from "@/lib/schemas/passage";
 import { groupByParagraph, speakableWord, tokenize } from "@/lib/teleprompter/tokenize";
 import { Countdown } from "./Countdown";
+import { EndScreen } from "./EndScreen";
 import { SPEECH_MESSAGES } from "./messages";
 import { ProgressBar } from "./ProgressBar";
 import { ReaderControls } from "./ReaderControls";
@@ -45,8 +48,13 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
   const [listeningToPassage, setListeningToPassage] = useState(false);
 
   // Words recognised by "Check me". Marked straight on the spans (data-said),
-  // like the engine's highlighting; the set is kept for the end screen (Phase 4).
+  // like the engine's highlighting; the count goes to the end screen.
   const said = useRef(new Set<number>());
+  /** Shown END_DELAY_MS after the last line; holds the "Check me" count at that moment. */
+  const [end, setEnd] = useState<{ saidCount: number } | null>(null);
+
+  // Opening a passage counts as reading it, also from a link (legacy: seen.add on pick).
+  useEffect(() => markSeen(passage.id), [passage.id]);
   const stageRef = useRef<HTMLElement>(null);
 
   const markSaid = useCallback((indices: number[]) => {
@@ -67,8 +75,9 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
     reset: resetChecking,
   } = useSpeechRecognition({ words, onMatch: markSaid, onProblem: showProblem });
 
-  /** Restart (button or R): stop speech and forget what was said, as the legacy stopAll() did. */
+  /** Restart (button, R or "Read it again"): stop speech, forget what was said, hide the end screen. */
   const handleRestart = useCallback(() => {
+    setEnd(null);
     cancelSpeech();
     setListeningToPassage(false);
     resetChecking();
@@ -76,11 +85,35 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
     stageRef.current?.querySelectorAll("[data-said]").forEach((el) => el.removeAttribute("data-said"));
   }, [cancelSpeech, resetChecking]);
 
+  // When Next.js hides this page (navigating away; it stays alive in <Activity>),
+  // forget the end screen, "Listen" and the "Check me" marks, so a return starts fresh.
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const saidWords = said.current;
+    return () => {
+      setEnd(null);
+      setListeningToPassage(false);
+      saidWords.clear();
+      resetChecking();
+      stage?.querySelectorAll("[data-said]").forEach((el) => el.removeAttribute("data-said"));
+    };
+  }, [resetChecking]);
+
   const { viewportRef, textRef, lineRef, barRef, status, count, toggle, pause, restart } = useTeleprompter({
     wpm,
     onExit: () => router.push("/"),
     onRestart: handleRestart,
+    onEnded: () => setEnd({ saidCount: said.current.size }),
+    spaceToggles: end === null,
   });
+
+  /** Next passage from the same choice (topic or subtopic), never the current one if avoidable. */
+  const goNext = () => {
+    const id = choosePassage(selectionFor(passage, getSelection()), passage.id);
+    if (!id) return;
+    if (id === passage.id) restart(); // only one passage in this choice
+    else router.push(`/read/${id}`);
+  };
 
   const handleWordTap = useCallback(
     (index: number) => {
@@ -170,7 +203,25 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
           </svg>
           <span className={styles.label}>Check me</span>
         </button>
+        <button type="button" onClick={goNext} aria-label="Next passage">
+          <span className={styles.label}>Next</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
       </ReaderControls>
+
+      {end && (
+        <EndScreen
+          vocabulary={passage.vocabulary}
+          saidCount={end.saidCount}
+          wordCount={tokens.length}
+          onSpeak={(term) => speak(term, { rate: WORD_RATE }) || toast.error(SPEECH_MESSAGES.cannotSpeak)}
+          onNext={goNext}
+          onAgain={restart}
+          onBack={() => router.push("/")}
+        />
+      )}
     </section>
   );
 }

@@ -1,0 +1,236 @@
+/*
+ * The opening book: a port of the legacy .intro styles (legacy/index.html).
+ * Phases are classes added over time by BookIntro: p1 (book falls into
+ * place), p2 (tilts, ornaments appear), p3 (cover opens), q (quote),
+ * zoom (into the page), out (fade away).
+ */
+
+.intro {
+  --side: clamp(20px, 5vw, 72px);
+  --orn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='112' viewBox='0 0 64 112'%3E%3Cg fill='none' stroke='%237a1f2b' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M32 0C12 18 12 38 32 56C52 74 52 94 32 112'/%3E%3Cpath d='M20 30c-9-1-12 7-7 10c4 2 7-2 4-5'/%3E%3Cpath d='M44 86c9 1 12-7 7-10c-4-2-7 2-4 5'/%3E%3C/g%3E%3Cg fill='%237a1f2b'%3E%3Cpath d='M27 9q9-9 18-3q-9 9-18 3z'/%3E%3Cpath d='M37 103q-9 9-18 3q9-9 18-3z'/%3E%3Cpath d='M20 44q-11-3-15 6q11 3 15-6z'/%3E%3Cpath d='M44 68q11 3 15-6q-11-3-15 6z'/%3E%3C/g%3E%3Cg transform='translate(32 56)'%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(0)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(60)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(120)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(180)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(240)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(300)'/%3E%3Ccircle r='3.6' fill='%23b8893b'/%3E%3C/g%3E%3Ccircle cx='10' cy='20' r='1.6' fill='%23b8893b'/%3E%3Ccircle cx='54' cy='92' r='1.6' fill='%23b8893b'/%3E%3C/svg%3E");
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: radial-gradient(110% 80% at 50% 55%, #3a2618, #140c08 75%);
+  transition: opacity 1s ease;
+}
+.out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Reduced motion: no intro at all, as in the legacy app (also before JS runs). */
+@media (prefers-reduced-motion: reduce) {
+  .intro {
+    display: none;
+  }
+}
+
+.ornament {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--side);
+  background:
+    var(--orn) center top / min(64px, var(--side)) auto repeat-y,
+    #1d130d;
+  border-inline: 1px solid #3a2619;
+  opacity: 0;
+  transition: opacity 1.2s;
+}
+.ornament::after {
+  content: "";
+  position: absolute;
+  inset: 0 6px;
+  border-inline: 1px solid rgba(184, 137, 59, 0.25);
+}
+.left {
+  left: 0;
+}
+.right {
+  right: 0;
+}
+.p2 .ornament {
+  opacity: 0.85;
+}
+
+.scene {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  perspective: 1500px;
+  perspective-origin: 50% 20%;
+}
+
+.book {
+  --W: min(40vw, 330px);
+  --H: calc(var(--W) * 1.38);
+  --T: calc(var(--W) * 0.2);
+  position: absolute;
+  width: var(--W);
+  height: var(--H);
+  margin-left: calc(var(--W) * -0.5);
+  margin-top: calc(var(--H) * -0.5);
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+  transform: translateX(0) translateY(-10vh) scale(14) rotateX(90deg);
+}
+.p1 .book {
+  transition: transform 1.8s cubic-bezier(0.6, 0, 0.2, 1);
+  transform: translateX(0) translateY(0) scale(1) rotateX(90deg);
+}
+.p2 .book {
+  transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translateX(0) translateY(0) scale(1) rotateX(36deg);
+}
+.p3 .book {
+  transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translateX(calc(var(--W) * 0.5)) translateY(0) scale(1) rotateX(36deg);
+}
+.zoom .book {
+  transition: transform 1.3s cubic-bezier(0.6, 0, 0.3, 1);
+  transform: translateX(calc(var(--W) * 0.5)) translateY(calc(var(--H) * -0.2)) scale(3.4) rotateX(0deg);
+}
+
+.cover,
+.leaf {
+  position: absolute;
+  inset: 0;
+}
+.back {
+  background: #5e1520;
+  transform: translateZ(0);
+  border-radius: 2px 6px 6px 2px;
+}
+.leaves {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+.leaf {
+  transform-style: preserve-3d;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #d9c6a0, #f4e8cf 14%, #f7edd8 70%, #efe0c2);
+  border-radius: 0 3px 3px 0;
+  transition: transform 0.85s cubic-bezier(0.45, 0.05, 0.3, 1);
+}
+.leaf::after {
+  content: "";
+  position: absolute;
+  inset: 12% 14% 14% 14%;
+  background: repeating-linear-gradient(#0000 0 13px, rgba(70, 45, 25, 0.16) 13px 15px);
+  mask-image: linear-gradient(90deg, #000 70%, #0000);
+}
+
+.front {
+  transform-style: preserve-3d;
+  transform-origin: 0 50%;
+  transition: transform 1.2s cubic-bezier(0.5, 0, 0.25, 1);
+}
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 2px 6px 6px 2px;
+}
+.outside {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10%;
+  text-align: center;
+  color: #e0b866;
+  background: radial-gradient(90% 70% at 50% 45%, #8a2533, #5e1520);
+  box-shadow:
+    inset 0 0 0 10px #6b1823,
+    inset 0 0 0 11px #c9a24a,
+    inset 0 0 0 15px #6b1823,
+    inset 0 0 0 16px rgba(201, 162, 74, 0.6);
+}
+.outside svg {
+  width: 38%;
+  height: auto;
+}
+.outside span {
+  font: 700 calc(var(--W) * 0.075) / 1.2 var(--font-cinzel), serif;
+  letter-spacing: 0.06em;
+}
+.inside {
+  transform: rotateY(180deg);
+  background: #e9d8b4 var(--orn) center / 22% auto repeat;
+  box-shadow: inset 0 0 0 8px #e9d8b4;
+}
+
+.tail {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 100%;
+  height: var(--T);
+  transform-origin: top;
+  transform: rotateX(90deg);
+  background: repeating-linear-gradient(#efe2c6 0 2px, #cdb68c 2px 3px);
+  border-top: 4px solid #5e1520;
+}
+.tailFront {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 100%;
+  height: 5px;
+  transform-origin: top;
+  transform: translateZ(var(--T)) rotateX(90deg);
+  background: #6b1823;
+  transition: opacity 0.4s;
+}
+.p3 .tailFront {
+  opacity: 0;
+}
+
+.quote {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  width: min(680px, calc(100% - 2 * var(--side) - 24px));
+  transform: translate(-50%, 10px);
+  text-align: center;
+  color: #f3e6c8;
+  opacity: 0;
+  transition:
+    opacity 1.2s,
+    transform 1.2s;
+}
+.q .quote {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.quoteArabic {
+  margin: 0;
+  font: 700 clamp(26px, 4.4vw, 44px) / 1.5 var(--font-amiri), serif;
+  color: #e0b866;
+}
+.quoteEnglish {
+  margin: 4px 0 0;
+  font: italic 500 clamp(19px, 2.6vw, 26px) / 1.35 var(--font-display), serif;
+}
+
+.skip {
+  position: absolute;
+  right: calc(var(--side) + 14px);
+  bottom: 22px;
+  z-index: 3;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid #5a3e2b;
+  background: rgba(20, 12, 8, 0.6);
+  color: #e9d7b0;
+  font: 500 14px/1 var(--font-cinzel), serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.skip:focus-visible {
+  outline: 2px solid #b8893b;
+  outline-offset: 3px;
+}
