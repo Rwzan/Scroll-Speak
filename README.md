@@ -2,7 +2,11 @@
 
 Scroll & Speak is a browser-based English reading and speaking practice app presented as an illuminated, leather-bound book. It combines timed scrolling passages, text-to-speech playback, microphone-assisted word tracking, reading speed controls, and bilingual vocabulary summaries.
 
-The project is a dependency-free static site: the complete interface, content library, styling, and application logic live in [`index.html`](index.html).
+> **Migration in progress.** The app is being rebuilt with Next.js. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the plan and roadmap. The original static app, which this README describes, now lives in [`legacy/index.html`](legacy/index.html) and still works when you open it directly. Where this README says `index.html`, read `legacy/index.html`.
+>
+> To run the new app: `npm install`, then `npm run dev`, then open <http://localhost:3000>. Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. The README will be rewritten for v2 in Phase 9.
+
+The original project is a dependency-free static site: the complete interface, content library, styling, and application logic live in [`legacy/index.html`](legacy/index.html).
 
 ## Features
 
