@@ -10,7 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "migrate:legacy": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/migrate-legacy.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
