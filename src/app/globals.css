@@ -129,3 +129,38 @@
     @apply font-sans;
   }
 }
+/*
+ * Scroll & Speak palette (legacy/index.html :root). Follows the system
+ * light/dark setting through light-dark(), as the legacy app did, and maps
+ * the shadcn tokens onto it so shadcn components match the book.
+ */
+:root {
+  color-scheme: light dark;
+  --ss-bg: light-dark(#ecdfc6, #1b130e);
+  --ss-page: light-dark(#f6ecd8, #261a13);
+  --ss-ink: light-dark(#2d1f16, #f1e4c9);
+  --ss-mute: light-dark(#6f5a47, #bba68a);
+  --ss-burg: light-dark(#7a1f2b, #b8485a);
+  --ss-gold: #b8893b;
+  --ss-line: light-dark(#d5c19d, #3e2c20);
+  --ss-card: light-dark(#fbf4e4, #2c1f17);
+
+  --background: var(--ss-bg);
+  --foreground: var(--ss-ink);
+  --card: var(--ss-page);
+  --card-foreground: var(--ss-ink);
+  --popover: var(--ss-page);
+  --popover-foreground: var(--ss-ink);
+  --primary: var(--ss-burg);
+  --primary-foreground: #f6ecd8;
+  --muted-foreground: var(--ss-mute);
+  --border: var(--ss-line);
+  --input: var(--ss-line);
+  --ring: var(--ss-gold);
+}
+
+body {
+  font-size: 19px;
+  line-height: 1.55;
+  overflow-x: clip;
+}

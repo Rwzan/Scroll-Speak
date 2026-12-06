@@ -80,10 +80,11 @@ scroll-speak/
 │   ├── components/
 │   │   ├── ui/                      # shadcn/ui primitives (button, dialog, sheet, card, toggle-group, …)
 │   │   ├── intro/
-│   │   │   └── BookIntro.tsx        # Opening-book animation (respects reduced motion)
+│   │   │   ├── BookIntro.tsx        # Opening-book animation (full page loads only; none with reduced motion)
+│   │   │   └── intro.module.css
 │   │   ├── home/
-│   │   │   ├── TopicGrid.tsx
-│   │   │   └── SubtopicSheet.tsx    # shadcn <Sheet>
+│   │   │   ├── Library.tsx          # "Surprise me", topic medallions, subtopic sheet (native <dialog>)
+│   │   │   └── home.module.css      # Parchment page, ported from the legacy CSS
 │   │   ├── generate/
 │   │   │   └── GenerateForm.tsx     # Topic, cultural angle/region, length + "N of 10 left today"
 │   │   ├── auth/
@@ -125,6 +126,8 @@ scroll-speak/
 │   │   │   ├── model.ts             # google(GEMINI_MODEL); one place to swap models
 │   │   │   ├── prompts.ts           # System + user prompt builders
 │   │   │   └── validatePassage.ts   # Checks that run after generation (§2.5)
+│   │   ├── picker.ts                # pickPassage (legacy no-repeat choose), poolFor, selectionFor
+│   │   ├── reading-session.ts       # Tab session (sessionStorage): current selection + seen passages
 │   │   ├── quota.ts                 # Daily limit: browser cookie, account and IP keys (§2.6, §4.4)
 │   │   └── history.ts               # One API for history: localStorage when anonymous, server when signed in
 │   │
@@ -402,13 +405,14 @@ All of these get Vitest unit tests. This is where regressions show up when peopl
                           <ReaderStage passage={…} />   ← the same component /read/[id] uses
 ```
 
-Until Phase 7, generated passages are kept in `sessionStorage`, so that refreshing or using Next/Previous does not trigger another generation. From Phase 7 every generated passage is stored in Postgres, whether or not the user is signed in, and `/read/[uuid]` works after a refresh and as a link to share.
+Until Phase 7, generated passages are kept in `sessionStorage`, so that refreshing or using Next or the browser's Back does not trigger another generation. From Phase 7 every generated passage is stored in Postgres, whether or not the user is signed in, and `/read/[uuid]` works after a refresh and as a link to share.
 
 ### 3.6 Styling
 
 - The current parchment, leather and ink look becomes CSS variables in `globals.css`, mapped into the Tailwind theme. shadcn/ui components use those tokens, so dialogs and sheets look like part of the book and not like the default shadcn style.
 - The per-topic colour (`--c` today) becomes a CSS variable set on `ReaderStage` and the topic cards.
-- Light and dark themes come from `next-themes`, replacing CSS `light-dark()`.
+- Light and dark follow the system setting through CSS `light-dark()`, as in the legacy app (it had no theme switch). The palette lives in `globals.css` as `--ss-*` variables, and the shadcn tokens (`--background`, `--primary`, …) are mapped onto it. `next-themes` is not used.
+- **Pages stay alive after navigation.** With Cache Components, Next.js hides visited pages in React's `<Activity>` instead of unmounting them (up to 3). Effects clean up (the engine, speech and recognition stop), but state and DOM survive. The reader resets its state in `useLayoutEffect` clean-ups (status, countdown, end screen, Listen, "Check me" marks), so a passage you come back to with the browser's Back starts fresh. The subtopic sheet closes the same way. IDs use `useId`, because several reader pages can be in the DOM at once.
 - Fonts load through `next/font/google`, which hosts them on your own domain. This also removes today's direct request to Google Fonts (see README's privacy section).
 
 ---
@@ -528,6 +532,12 @@ Each phase ends with something that can be checked on its own. Don't start the n
 ### Phase 4: Home, intro and end screen
 - `BookIntro`, `TopicGrid`, `SubtopicSheet`, "Surprise me", the no-repeat picker (`seen` set), `EndScreen` with vocabulary audio, and Next/Previous.
 - **Done when:** the full curated experience matches the legacy app, and the legacy app can be removed from the main navigation.
+- ✅ **Done.** Screenshots of the home page (light, dark, mobile), the subtopic sheet, the intro and the end screen match the legacy app. Choices made along the way:
+  - The topic grid and the sheet are one component, `Library`. The sheet is a native `<dialog>` (focus, Escape and backdrop for free), not shadcn's Sheet.
+  - Like the legacy app there is **Next** but no Previous button; the browser's Back goes to the previous passage.
+  - The current selection (topic or subtopic) and the seen passages are kept in `sessionStorage` for the tab. A passage opened from a link continues in its whole topic.
+  - The intro plays on a full page load, as in the legacy app, but not when you come back to the library from a passage.
+  - Playwright tests freeze the fake clock (`freezeClock`). `clock.install()` alone lets time flow, which made countdown checks depend on how fast the page loaded.
 
 ### Phase 5: AI generation API (server only)
 - `lib/ai/*`, the route handler, `validatePassage`, `lib/quota.ts` (anonymous cookie, IP backstop, reserve and refund), and `GET /api/passages/quota`.

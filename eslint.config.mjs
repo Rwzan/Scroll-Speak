@@ -21,6 +21,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Playwright output (git-ignored). After a failed run it holds trace-viewer JS.
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 
