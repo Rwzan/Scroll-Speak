@@ -7,9 +7,8 @@ import { toast } from "sonner";
 import { SPEECH_MESSAGES } from "@/components/reader/messages";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getPassage } from "@/content";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
-import { deleteWord, useWordList } from "@/lib/history";
+import { deleteWord, lookUpPassage, useMyPassages, useWordList } from "@/lib/history";
 import { dueWords, MAX_BOX, type SavedWord } from "@/lib/words";
 import { ReviewSession } from "./ReviewSession";
 
@@ -19,6 +18,7 @@ const useNowMinute = () => useSyncExternalStore(noSubscribe, () => Math.floor(Da
 /** The personal word list and its review. */
 export function MyWords() {
   const list = useWordList();
+  const mine = useMyPassages();
   const minute = useNowMinute();
   const due = minute ? dueWords(list, new Date((minute + 1) * 60_000)) : [];
   const [session, setSession] = useState<SavedWord[] | null>(null);
@@ -60,7 +60,7 @@ export function MyWords() {
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4">
           {words.map((w) => {
-            const from = getPassage(w.passageId);
+            const from = lookUpPassage(w.passageId, mine);
             return (
               <li
                 key={w.term}

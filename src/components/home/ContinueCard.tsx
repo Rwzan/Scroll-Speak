@@ -3,8 +3,8 @@
 import { PlayIcon, ShuffleIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { getPassage, getTopic } from "@/content";
-import { useHistory } from "@/lib/history";
+import { getTopic } from "@/content";
+import { lookUpPassage, useHistory, useMyPassages } from "@/lib/history";
 import { continueReading } from "@/lib/progress";
 import { requestResume } from "@/lib/reading-session";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,8 @@ const cardShell =
 export function ContinueCard({ onSurprise }: { onSurprise: () => void }) {
   const router = useRouter();
   const current = continueReading(useHistory());
-  const passage = current ? getPassage(current.passageId) : undefined;
+  const mine = useMyPassages();
+  const passage = current ? lookUpPassage(current.passageId, mine) : undefined;
   const topic = passage ? getTopic(passage.topicId) : undefined;
   const subtopic = topic?.subtopics.find((s) => s.id === passage?.subtopicId);
 

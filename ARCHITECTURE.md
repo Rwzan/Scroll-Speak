@@ -2,7 +2,7 @@
 
 This document is the plan, and now the record, of the move from one static `index.html` to a full-stack, AI-powered Next.js app.
 
-**Status:** Phases 0–5 are built (curated library, reader, speech, home, progress, word list, redesign, and the AI generation API). Phase 6 onward (generation UI, accounts) is planned. Deliberate deviations from the original plan are recorded as ADRs in §8.
+**Status:** Phases 0–6 are built (curated library, reader, speech, home, progress, word list, redesign, the AI generation API, and the generation UI with comprehension questions). Phase 7 onward (database, accounts) is planned. Deliberate deviations from the original plan are recorded as ADRs in §8.
 
 **Target stack:** Next.js (App Router) · TypeScript (strict) · Tailwind CSS · shadcn/ui · Vercel AI SDK (`ai`) · Google Gemini (`gemini-3.8-flash`) via `@ai-sdk/google` · Zod · Auth.js (optional sign-in) · Postgres + Drizzle ORM · Upstash Redis (quota) · Vitest + Playwright.
 
@@ -63,7 +63,7 @@ scroll-speak/
 │   │   │   └── [passageId]/page.tsx # Reading stage: curated slug (later also a stored generated uuid)
 │   │   ├── words/
 │   │   │   └── page.tsx             # My words: saved words and their review
-│   │   ├── generate/page.tsx        # "Create a passage" form → reading stage                             [Phase 6]
+│   │   ├── generate/page.tsx        # "Write a new passage": form, quota, your passages → reading stage
 │   │   ├── signin/page.tsx          # Sign-in page in the book style (Google, email link)                 [Phase 7]
 │   │   ├── account/page.tsx         # History, library, scores, delete account (signed in only)           [Phase 7]
 │   │   ├── actions/                 # Server actions; each reads the user from auth(), never from input   [Phase 7]
@@ -103,11 +103,14 @@ scroll-speak/
 │   │   │   ├── VocabularyCard.tsx
 │   │   │   ├── StageFallback.tsx    # Empty stage: Suspense fallback / App Shell
 │   │   │   ├── messages.ts          # Speech error and status messages
-│   │   │   └── ComprehensionCheck.tsx                                                                   [Phase 6]
+│   │   │   ├── ComprehensionCheck.tsx # The end-screen question: first answer counts, then the explanation
+│   │   │   └── GeneratedReader.tsx  # /read/{uuid}: a passage from this browser (or "not on this device")
 │   │   ├── words/
 │   │   │   ├── MyWords.tsx          # Saved words, familiarity, remove, start review
 │   │   │   └── ReviewSession.tsx    # Flashcards: hear, reveal, "Knew it" / "Not yet"
-│   │   ├── generate/GenerateForm.tsx                                                                    [Phase 6]
+│   │   ├── generate/
+│   │   │   ├── GenerateForm.tsx     # Topic, angle, region, length; quota line, writing, errors, limit card
+│   │   │   └── MyPassagesList.tsx   # "Your passages": open again or remove
 │   │   └── auth/                    # UserMenu, SignInButtons, SaveNudge                                  [Phase 7]
 │   │
 │   ├── hooks/
@@ -116,7 +119,7 @@ scroll-speak/
 │   │   ├── useSpeechRecognition.ts  # { supported, listening, saidIndices, error, start, stop, reset }
 │   │   ├── useReadingSpeed.ts       # useReadingSpeed ("wpm") and useTextScale ("textScale")
 │   │   ├── useReducedMotion.ts
-│   │   └── useGeneratePassage.ts    # Client fetch wrapper for the API route                              [Phase 6]
+│   │   └── useGeneratePassage.ts    # { state, quota, generate, reset }: the API, quota headers, Passage.parse
 │   │
 │   ├── lib/
 │   │   ├── schemas/
@@ -140,7 +143,8 @@ scroll-speak/
 │   │   ├── local-store.ts           # Typed localStorage store + useSyncExternalStore hook
 │   │   ├── progress.ts              # History schema; continue reading, topic progress, week, streak (pure)
 │   │   ├── words.ts                 # Word list schema; save, remove, Leitner review schedule (pure)
-│   │   ├── history.ts               # One API for history and words: localStorage now, server in Phase 7
+│   │   ├── history.ts               # One API: history, quiz scores, words, generated passages (localStorage now)
+│   │   ├── my-passages.ts           # Generated passages kept in this browser (pure, capped at 60)
 │   │   ├── trail.ts                 # Previous / Next trail (pure, ADR-8)
 │   │   ├── picker.ts                # pickPassage (no repeats until all read), poolFor, selectionFor
 │   │   ├── reading-session.ts       # Tab session (sessionStorage): selection, seen, trail, resume (ADR-7)
@@ -154,7 +158,8 @@ scroll-speak/
 │   │   ├── index.ts                 # Public API: library, topics, getPassage, getPassages, getTopic
 │   │   ├── topics.ts                # 8 topics: id, name, color, subtopics; TOPIC_IDS / TopicId
 │   │   ├── topic-icons.tsx          # Icon shapes as JSX (inline SVG so CSS currentColor applies)
-│   │   ├── library.ts               # 32 curated passages, typed as Passage
+│   │   ├── library.ts               # 32 curated passages, typed as Passage (as migrated)
+│   │   ├── questions.ts             # One comprehension question per curated passage (joined in index.ts)
 │   │   └── legacy-adapter.ts        # One-time {h,p,v} → Passage converter (deleted with legacy/)
 │   │
 │   └── types/
@@ -380,7 +385,7 @@ ReaderStage (client, composition root, owns `passage`; mounted with key={passage
  ├─ <Teleprompter paragraphs saidIndices spokenIndex onWordTap />
  ├─ <Countdown />
  ├─ <ReaderControls />      speed · Previous · Restart · Play/Pause · Next · Listen · Check me
- └─ <EndScreen />           score · vocabulary (save) · words to practise (save) · ComprehensionCheck [Phase 6]
+ └─ <EndScreen />           score · ComprehensionCheck · vocabulary (save) · words to practise (save)
 ```
 
 ### 3.2 Pure logic (`src/lib/teleprompter/`)
@@ -431,7 +436,7 @@ All of these get Vitest unit tests. This is where regressions show up when peopl
                           <ReaderStage passage={…} />   ← the same component /read/[id] uses
 ```
 
-Until Phase 7, generated passages are kept in `sessionStorage`, so that refreshing or using Next or the browser's Back does not trigger another generation. From Phase 7 every generated passage is stored in Postgres, whether or not the user is signed in, and `/read/[uuid]` works after a refresh and as a link to share.
+Until Phase 7, generated passages are kept in this browser's `localStorage` (`ss:passages`, the newest 60, ADR-24), so refreshing, Back, Previous and Continue reading open the same passage instead of generating another. `/read/[passageId]` sends a UUID that is not in the library to `GeneratedReader`, which reads it from there. From Phase 7 every generated passage is stored in Postgres, whether or not the user is signed in, and `/read/[uuid]` works after a refresh and as a link to share.
 
 ### 3.6 Styling
 
@@ -587,6 +592,7 @@ Each phase ends with something that can be checked on its own. Don't start the n
 - `/generate` with `GenerateForm` (topic, optional cultural angle and region, length; no level picker), the "N of 10 left today" counter, the card shown when the limit is reached, loading and error states, and the "AI-generated" label. Add `ComprehensionCheck` to the end screen for all passages. Write or draft and review questions for the curated set.
 - `lib/history.ts`, using `localStorage` only for now: reading history, quiz scores and saved passages for anonymous users.
 - **Done when:** in Playwright with a mocked route, you can generate → read → answer the question → see the explanation, the error path falls back to curated passages, and history survives a reload.
+- ✅ **Done.** `tests/e2e/generate.spec.ts` mocks both API routes with `page.route` and covers generate → read → wrong answer → explanation and lock → reload (same passage, no second request) → "Your passages"; a curated passage's correct answer and its score; 502 with "Read a curated passage instead"; the limit card (0 left, and a 429 on the page); a generated link that isn't in this browser; the header and home links. All 32 curated passages have a question (`content/questions.ts`, written from each passage, answers spread over the four positions). Beyond the plan: "Your passages" on `/generate`, "Write another" and an AI note on the end screen, and a "Write" link in the header with an invitation on the home page.
 
 ### Phase 7: Database and optional accounts
 - **Database:** Postgres + Drizzle (schema in §4.3, migrations committed). Store every generated passage, so `/read/[uuid]` works after a refresh and as a shared link.
@@ -680,4 +686,7 @@ Deliberate deviations from the original plan, and decisions the plan didn't cove
 | **ADR-21** | **The retry tells the model what was wrong** (the problems from `validatePassage`). The checks also reject a repeated vocabulary term and Arabic not written in Arabic script. Each attempt is one model call (`maxRetries: 1` covers only network errors). | A blind retry often repeats the same mistake. The two extra checks catch the failures most likely to reach a learner unnoticed. |
 | **ADR-22** | **Quota counters sit behind a `CounterStore` interface:** Upstash Redis when `UPSTASH_REDIS_REST_*` are set, otherwise in memory. A reservation increments every key, and if any is over its limit it is undone at once, so a refused request counts nothing. A malformed `ss_vid` cookie is replaced, never used as a key. | The same code runs in tests, development and production. Undoing a refused reservation keeps a visitor at the limit from pushing the IP counter up for everyone on their network. |
 | **ADR-23** | **A fallback model:** `gemini-3.5-flash-lite` is used when `gemini-3.8-flash` is unavailable (503 overloaded, 429 rate limited, 5xx, or a timeout). The same attempt switches at once (the primary is not retried), and the rest of the request stays on the fallback. A request error (such as a bad key) or a passage that fails the checks does not switch. All calls share a 26 s budget. | During the Phase 5 check the primary returned "high demand" for every request. The fallback keeps generation working, and the lighter model writes slightly plainer passages. The primary still serves whenever it can, for quality. |
+| **ADR-24** | **Generated passages are kept in `localStorage`** (`ss:passages`, newest 60), not `sessionStorage` as planned. | History, Continue reading and My words point to passages by id, and those outlive the tab. In `sessionStorage` a generated passage would vanish with the tab while its history row stayed, leaving a dead link. |
+| **ADR-25** | **Curated questions live in `content/questions.ts`**, joined to the library in `content/index.ts`. | `library.ts` must stay identical to the legacy data (the migration test compares them). The questions are new content, written for each passage. |
+| **ADR-26** | **The first answer counts.** The options then lock, the right one is marked, and the explanation appears. The score is stored on the latest reading of that passage (`quizCorrect`). | A quiz that can be retried until correct measures nothing. Showing the answer and the explanation at once turns a wrong answer into learning. |
 

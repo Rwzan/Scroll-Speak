@@ -1,15 +1,20 @@
 "use client";
 
-import { ArrowRightIcon, BookmarkCheckIcon, BookmarkPlusIcon, LibraryIcon, RotateCcwIcon, Volume2Icon } from "lucide-react";
+import { ArrowRightIcon, BookmarkCheckIcon, BookmarkPlusIcon, FeatherIcon, LibraryIcon, RotateCcwIcon, Volume2Icon } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
-import { Button } from "@/components/ui/button";
-import type { VocabEntry } from "@/lib/schemas/passage";
+import { Button, buttonVariants } from "@/components/ui/button";
+import type { ComprehensionQuestion, VocabEntry } from "@/lib/schemas/passage";
 import { cn } from "@/lib/utils";
+import { ComprehensionCheck } from "./ComprehensionCheck";
 import { VocabularyCard } from "./VocabularyCard";
 
 type Props = {
   vocabulary: VocabEntry[];
+  question?: ComprehensionQuestion;
+  onAnswer: (correct: boolean) => void;
+  /** Generated passages: "Write another" (to /generate for this topic) and the AI note. */
+  writeAnotherHref?: string;
   /** "Check me" was used during this reading. */
   checked: boolean;
   saidCount: number;
@@ -37,9 +42,9 @@ export function endMessage(checked: boolean, saidCount: number, wordCount: numbe
 const endButton = "h-12 rounded-full px-6 font-heading text-[15px] tracking-wide";
 const quietButton = "gap-2 border-stage-line bg-transparent text-stage-ink hover:border-gold hover:bg-transparent hover:text-stage-ink";
 
-/** "Well read": after the last line. Phase 6 adds the comprehension question here. */
+/** "Well read": after the last line. The question, the vocabulary, words to practise. */
 export function EndScreen(props: Props) {
-  const { vocabulary, checked, saidCount, wordCount, missed, isSaved } = props;
+  const { vocabulary, question, checked, saidCount, wordCount, missed, isSaved, writeAnotherHref } = props;
   const titleId = useId(); // unique: Next.js can keep several reader pages in the DOM (hidden)
   const percent = wordCount ? Math.round((saidCount / wordCount) * 100) : 0;
 
@@ -69,6 +74,8 @@ export function EndScreen(props: Props) {
             {endMessage(checked, saidCount, wordCount, vocabulary.length)}
           </p>
         </header>
+
+        {question && <ComprehensionCheck question={question} onAnswer={props.onAnswer} />}
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-3.5">
           {vocabulary.map((entry) => (
@@ -137,6 +144,11 @@ export function EndScreen(props: Props) {
           <Button variant="outline" onClick={props.onAgain} className={cn(endButton, quietButton)}>
             <RotateCcwIcon className="size-4" /> Read it again
           </Button>
+          {writeAnotherHref && (
+            <Link href={writeAnotherHref} className={cn(buttonVariants({ variant: "outline" }), endButton, quietButton)}>
+              <FeatherIcon className="size-4" /> Write another
+            </Link>
+          )}
           <Button variant="outline" onClick={props.onBack} className={cn(endButton, quietButton)}>
             <LibraryIcon className="size-4" /> Back to the library
           </Button>
@@ -148,6 +160,11 @@ export function EndScreen(props: Props) {
           </Link>
           , where you can review them.
         </p>
+        {writeAnotherHref && (
+          <p className="-mt-4 text-center text-sm text-stage-mute">
+            This passage is AI-generated: facts and translations can be wrong.
+          </p>
+        )}
       </div>
     </div>
   );
