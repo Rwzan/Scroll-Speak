@@ -24,7 +24,7 @@ beforeEach(() => {
 
 function handler(...responses: Scripted[]) {
   const model = scriptedModel(...responses);
-  const POST = createGenerateHandler({ model: () => model, quota: () => quota, newId: () => "3f2a8c1e-1b2c-4d5e-8f90-123456789abc" });
+  const POST = createGenerateHandler({ models: () => [model], quota: () => quota, newId: () => "3f2a8c1e-1b2c-4d5e-8f90-123456789abc" });
   return { POST, model };
 }
 
@@ -153,7 +153,7 @@ describe("502: generation fails, and the quota is refunded", () => {
 
 describe("503: no API key", () => {
   it("answers not_configured without counting anything", async () => {
-    const POST = createGenerateHandler({ model: () => null, quota: () => quota });
+    const POST = createGenerateHandler({ models: () => [], quota: () => quota });
     const res = await POST(request(VALID));
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "not_configured" });
