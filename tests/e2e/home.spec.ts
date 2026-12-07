@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freezeClock, progressPercent, waitForReader } from "./fakes";
+import { freezeClock, gotoReady, progressPercent, stepUntilUrl, waitForReader } from "./fakes";
 
 const PLANETS = ["a-day-longer-than-a-year", "the-planet-that-could-float"];
 
@@ -41,7 +41,7 @@ test.describe("book intro", () => {
   });
 
   test("does not play again when coming back from a passage", async ({ page }) => {
-    await page.goto("/");
+    await gotoReady(page, "/");
     await page.getByRole("button", { name: "Skip the intro" }).click();
     await page.getByRole("button", { name: "Surprise me" }).first().click();
     await expect(page).toHaveURL(/\/read\//);
@@ -56,7 +56,7 @@ test.describe("library", () => {
   test.use({ reducedMotion: "reduce" }); // no intro in the way
 
   test("a first visit: welcome card, this week, the 8 topics and the counts", async ({ page }) => {
-    await page.goto("/");
+    await gotoReady(page, "/");
     await expect(page.getByRole("heading", { name: "Choose a subject, or let us surprise you" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "THIS WEEK" })).toBeVisible();
     await expect(page.getByText("Finish a passage to start a streak")).toBeVisible();
@@ -69,7 +69,7 @@ test.describe("library", () => {
   });
 
   test("a topic opens its subtopics, which open a passage from that subtopic", async ({ page }) => {
-    await page.goto("/");
+    await gotoReady(page, "/");
     await page.getByRole("button", { name: /^Space:/ }).click();
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page).getByRole("heading", { name: "Space" })).toBeVisible();
@@ -82,7 +82,7 @@ test.describe("library", () => {
   });
 
   test("the sheet closes with ×, Escape and a click outside", async ({ page }) => {
-    await page.goto("/");
+    await gotoReady(page, "/");
     const space = page.getByRole("button", { name: /^Space:/ });
 
     await space.click();
@@ -103,14 +103,14 @@ test.describe("library", () => {
   });
 
   test("Surprise me opens a passage", async ({ page }) => {
-    await page.goto("/");
+    await gotoReady(page, "/");
     await page.getByRole("button", { name: "Surprise me" }).first().click();
     await expect(page).toHaveURL(/\/read\/[a-z0-9-]+$/);
     await expect(stage(page)).toBeVisible();
   });
 
   test("Next stays in the chosen subtopic and does not repeat until all were read", async ({ page }) => {
-    await page.goto("/");
+    await gotoReady(page, "/");
     await page.getByRole("button", { name: /^Space:/ }).click();
     await sheet(page).getByRole("button", { name: "Planets 0 of 2 read" }).click();
     await expect(page).toHaveURL(/\/read\//);
@@ -128,7 +128,7 @@ test.describe("library", () => {
   });
 
   test("a passage opened from a link continues in its whole topic", async ({ page }) => {
-    await page.goto("/read/a-day-longer-than-a-year");
+    await gotoReady(page, "/read/a-day-longer-than-a-year");
     const seen = new Set(["a-day-longer-than-a-year"]);
     for (let i = 0; i < 3; i++) {
       const before = passageId(page);
@@ -161,7 +161,7 @@ test.describe("library", () => {
     await expect(card.getByText("58%")).toBeVisible();
 
     await card.getByRole("button", { name: "Resume" }).click();
-    await expect(page).toHaveURL("/read/a-day-longer-than-a-year");
+    await stepUntilUrl(page, "/read/a-day-longer-than-a-year");
     await waitForReader(page);
     expect(await progressPercent(page)).toBe(58);
     await expect(stage(page)).toHaveAttribute("data-status", "idle"); // reduced motion: waits for Play
@@ -174,7 +174,7 @@ test.describe("library", () => {
     await page.getByRole("slider", { name: "Reading progress" }).focus();
     for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowRight"); // 40%
     await stage(page).getByRole("link", { name: "Back to the library" }).click();
-    await expect(page).toHaveURL("/");
+    await stepUntilUrl(page, "/");
     const card = page.getByRole("region", { name: "The planet that could float" });
     await expect(card.getByText("40%")).toBeVisible();
   });

@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectToast, freezeClock, installFakes, progressPercent, waitForReader, type FakeOptions } from "./fakes";
+import {
+  expectToast,
+  freezeClock,
+  installFakes,
+  progressPercent,
+  stepUntilUrl,
+  waitForReader,
+  type FakeOptions,
+} from "./fakes";
 
 /**
  * Speech in the reader, with the fake Web Speech APIs from ./fakes.
@@ -135,7 +143,7 @@ test("leaving the reader stops speech and recognition", async ({ page }) => {
   const cancelled = await page.evaluate(() => window.__speech.cancelled);
 
   await page.locator("body").press("Escape");
-  await expect(page).toHaveURL("/");
+  await stepUntilUrl(page, "/");
   expect(await page.evaluate(() => window.__speech.cancelled)).toBeGreaterThan(cancelled);
   expect(await page.evaluate(() => window.__recognition()?.aborted)).toBe(true);
 });

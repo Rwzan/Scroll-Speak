@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freezeClock, installFakes, waitForReader } from "./fakes";
+import { freezeClock, installFakes, stepUntilUrl, waitForReader } from "./fakes";
 
 /** The "Well read" screen after the last line, with fake speech and a frozen clock. */
 
@@ -44,7 +44,7 @@ test("saving a vocabulary word puts it in My words", async ({ page }) => {
   );
 
   await endScreen(page).getByRole("link", { name: "My words" }).click();
-  await expect(page).toHaveURL("/words");
+  await stepUntilUrl(page, "/words");
   await expect(page.getByText("محور")).toBeVisible();
   await expect(page.getByText("Vocabulary", { exact: true })).toBeVisible();
 });
@@ -77,7 +77,7 @@ test("finishing a passage counts for the library, the topic and the streak", asy
   ]);
 
   await endScreen(page).getByRole("button", { name: "Back to the library" }).click();
-  await expect(page).toHaveURL("/");
+  await stepUntilUrl(page, "/");
   await expect(page.getByText("8 topics · 32 passages · 1 read")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Space: .*1 of 4 read\.$/ })).toBeVisible();
   await expect(page.getByLabel("1-day reading streak")).toBeVisible();
@@ -99,9 +99,10 @@ test("coming back to a finished passage starts it fresh", async ({ page }) => {
   // Next.js keeps visited pages alive (hidden) and restores them on Back (ADR-6).
   await readToTheEnd(page);
   await endScreen(page).getByRole("button", { name: "New passage" }).click();
-  await expect(page).not.toHaveURL(PASSAGE);
+  await stepUntilUrl(page, /\/read\/(?!a-day-longer-than-a-year)/);
   await page.goBack();
-  await expect(page).toHaveURL(PASSAGE);
+  await stepUntilUrl(page, PASSAGE);
+  await waitForReader(page);
   await expect(endScreen(page)).toHaveCount(0);
   await expect(stage(page).getByTestId("countdown")).toHaveText("3");
   await expect(stage(page)).toHaveAttribute("data-status", "countdown");

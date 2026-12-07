@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import { Amiri, Cinzel, Cormorant_Garamond, EB_Garamond } from "next/font/google";
+import { HydrationMarker } from "@/components/layout/HydrationMarker";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <TooltipProvider>
             {children}
+            <HydrationMarker />
             {/*
               Top-center, below the top bars: at the bottom a toast would cover the
               reader controls on every screen size (tested in speech.spec.ts).

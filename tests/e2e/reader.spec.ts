@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freezeClock, progressPercent, waitForReader } from "./fakes";
+import { freezeClock, progressPercent, stepUntilUrl, waitForReader } from "./fakes";
 
 /**
  * The reader with a frozen clock: timers, requestAnimationFrame and
@@ -126,7 +126,7 @@ test("keyboard: Space toggles, R restarts, Escape goes home", async ({ page }) =
   await expect(page.getByTestId("countdown")).toHaveText("3");
 
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL("/");
+  await stepUntilUrl(page, "/");
 });
 
 test("speed: Fast reads quicker than Slow and is remembered", async ({ page }) => {
@@ -175,17 +175,18 @@ test("Previous goes back through the passages read in this tab", async ({ page }
   await expect(stage(page).getByRole("button", { name: "Previous passage" })).toBeDisabled();
 
   await stage(page).getByRole("button", { name: "Next passage" }).click();
-  await expect(page).not.toHaveURL(PASSAGE);
+  await stepUntilUrl(page, /\/read\/(?!a-day-longer-than-a-year)/);
   const second = new URL(page.url()).pathname;
   await waitForReader(page);
 
   await expect(stage(page).getByRole("button", { name: "Previous passage" })).toBeEnabled();
   await stage(page).getByRole("button", { name: "Previous passage" }).click();
-  await expect(page).toHaveURL(PASSAGE);
+  await stepUntilUrl(page, PASSAGE);
+  await waitForReader(page);
 
   // Next after Previous goes forward to the same passage, not a new one
   await stage(page).getByRole("button", { name: "Next passage" }).click();
-  await expect(page).toHaveURL(second);
+  await stepUntilUrl(page, second);
 });
 
 test("theme: the toggle switches to dark everywhere and remembers it", async ({ page }) => {
