@@ -1,44 +1,22 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
-import { DEFAULT_WPM, isWpm, type Wpm } from "@/lib/teleprompter/timing";
+import { createLocalStore } from "@/lib/local-store";
+import { DEFAULT_TEXT_SCALE, DEFAULT_WPM, isTextScale, isWpm, type TextScale, type Wpm } from "@/lib/teleprompter/timing";
 
-/** Same localStorage key as the legacy app, so a saved speed carries over. */
-const KEY = "wpm";
-const listeners = new Set<() => void>();
-/** Fallback when localStorage is unavailable (private mode, sandboxed iframe). */
-let memory: Wpm | null = null;
-
-function read(): Wpm {
-  try {
-    const value = Number(window.localStorage.getItem(KEY));
-    if (isWpm(value)) return value;
-  } catch {
-    // storage blocked: fall through to memory
-  }
-  return memory ?? DEFAULT_WPM;
-}
-
-function subscribe(onChange: () => void) {
-  listeners.add(onChange);
-  window.addEventListener("storage", onChange); // other tabs
-  return () => {
-    listeners.delete(onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
+/** Same key and format ("140") as the legacy app, so a saved speed carries over. */
+const speedStore = createLocalStore<Wpm>("wpm", (raw) => (isWpm(raw) ? raw : DEFAULT_WPM), DEFAULT_WPM);
+const textScaleStore = createLocalStore<TextScale>(
+  "textScale",
+  (raw) => (isTextScale(raw) ? raw : DEFAULT_TEXT_SCALE),
+  DEFAULT_TEXT_SCALE,
+);
 
 /** Reading speed in words per minute, persisted in localStorage under "wpm". */
 export function useReadingSpeed(): [Wpm, (wpm: Wpm) => void] {
-  const wpm = useSyncExternalStore(subscribe, read, () => DEFAULT_WPM);
-  const setWpm = useCallback((next: Wpm) => {
-    memory = next;
-    try {
-      window.localStorage.setItem(KEY, String(next));
-    } catch {
-      // Not persisted; `memory` still applies it for this page.
-    }
-    listeners.forEach((l) => l());
-  }, []);
-  return [wpm, setWpm];
+  return [speedStore.useValue(), speedStore.write];
+}
+
+/** Reader text size (a multiplier of the base size), persisted under "textScale". */
+export function useTextScale(): [TextScale, (scale: TextScale) => void] {
+  return [textScaleStore.useValue(), textScaleStore.write];
 }

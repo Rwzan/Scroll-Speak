@@ -12,6 +12,8 @@ declare global {
   interface Window {
     __speech: { spoken: { text: string; rate: number; lang: string }[]; cancelled: number };
     __finishSpeech: () => void;
+    /** Fire a word boundary event on the current utterance (Listen highlighting). */
+    __boundary: (charIndex: number) => void;
     __say: (resultIndex: number, transcript: string, isFinal: boolean) => void;
     __failRecognition: (error: string) => void;
     __recognition: () => { started: boolean; aborted: boolean } | null;
@@ -47,6 +49,8 @@ export async function installFakes(page: Page, { recognition }: FakeOptions) {
         current = null;
         end(u);
       };
+      window.__boundary = (charIndex) =>
+        current?.onboundary?.({ name: "word", charIndex, charLength: 1 } as unknown as SpeechSynthesisEvent);
 
       type Fake = {
         started: boolean;
@@ -116,4 +120,26 @@ export async function freezeClock(page: Page) {
 export async function expectToast(page: Page, text: string) {
   await page.clock.runFor(100);
   await expect(page.getByText(text)).toBeVisible();
+}
+
+/**
+ * Waits until the reader is on screen and its engine has placed the text.
+ *
+ * The prerendered reader arrives as a streamed Suspense chunk that React's
+ * inline script reveals on a timer, and a frozen clock never fires timers. So
+ * this advances the frozen clock one frame at a time until the engine is ready
+ * (it then stops, so the countdown has moved by at most a frame or two).
+ */
+export async function waitForReader(page: Page) {
+  const slider = page.getByRole("slider", { name: "Reading progress" });
+  for (let i = 0; i < 200; i++) {
+    if ((await slider.count()) > 0 && (await slider.getAttribute("aria-valuetext"))) return;
+    await page.clock.runFor(16);
+  }
+  await expect(slider).toHaveAttribute("aria-valuetext", /of/);
+}
+
+/** The reading progress in percent, as the scrubber reports it. */
+export async function progressPercent(page: Page): Promise<number> {
+  return Number(await page.getByRole("slider", { name: "Reading progress" }).getAttribute("aria-valuenow"));
 }

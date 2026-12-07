@@ -1,8 +1,10 @@
 import { nearestLine, textYUnderLine, uniqueLineTops, wordState } from "./lines";
 import {
   durationMs,
+  formatClock,
   offsetAt,
   progressAt,
+  progressForLine,
   readingLineY,
   rescaleElapsed,
   scrollLayout,
@@ -16,16 +18,21 @@ export type TeleprompterElements = {
   text: HTMLElement;
   /** The horizontal reading line. Its `top` is set by the engine. */
   line: HTMLElement;
-  /** Progress bar fill. Its width is set by the engine. */
-  bar: HTMLElement;
+  /**
+   * The progress scrubber (a role="slider" element). The engine sets the CSS
+   * variable `--progress` (0–1) and aria-valuenow / aria-valuetext on it.
+   */
+  progress: HTMLElement;
+  /** Optional "0:24" and "0:58" labels. */
+  elapsed?: HTMLElement | null;
+  total?: HTMLElement | null;
 };
 
 /**
- * The scrolling loop, framework-free. It writes transform, progress width and
- * word `data-state` straight to the DOM every frame, so React never re-renders
+ * The scrolling loop, framework-free. It writes transform, progress and word
+ * `data-state` straight to the DOM every frame, so React never re-renders
  * while the text moves. React only hears about the end, through `onEnd`.
- *
- * A port of the legacy measure() / place() / tick() functions.
+ * (ARCHITECTURE.md §3.3; ADR-3 explains why this is a class.)
  */
 export class TeleprompterEngine {
   private words: HTMLElement[] = [];
@@ -38,9 +45,11 @@ export class TeleprompterEngine {
   private elapsed = 0;
   private currentLine = Number.NaN;
   private playing = false;
-  private ended = false;
+  private hasEnded = false;
   private lastTimestamp = 0;
   private frame = 0;
+  private lastPercent = -1;
+  private lastSecond = -1;
 
   constructor(
     private readonly els: TeleprompterElements,
@@ -52,11 +61,15 @@ export class TeleprompterEngine {
     return this.playing;
   }
 
+  get ended() {
+    return this.hasEnded;
+  }
+
   get progress() {
     return progressAt(this.elapsed, this.duration);
   }
 
-  /** Reads layout from the DOM. Call after mount, on resize and when fonts load. */
+  /** Reads layout from the DOM. Call after mount, on resize, font load and text-size change. */
   measure() {
     const { viewport, text, line } = this.els;
     this.words = Array.from(text.querySelectorAll<HTMLElement>("[data-i]"));
@@ -73,6 +86,8 @@ export class TeleprompterEngine {
     this.elapsed = rescaleElapsed(this.elapsed, this.duration, newDuration);
     this.duration = newDuration;
     this.currentLine = Number.NaN; // force a highlight refresh on the next place()
+    this.lastSecond = -1;
+    if (this.els.total) this.els.total.textContent = formatClock(this.duration);
   }
 
   /** Applies the current position to the DOM. */
@@ -80,7 +95,7 @@ export class TeleprompterEngine {
     const p = this.progress;
     const y = offsetAt(p, this.layout);
     this.els.text.style.transform = `translateY(${y}px)`;
-    this.els.bar.style.width = `${p * 100}%`;
+    this.writeProgress(p);
 
     const line = nearestLine(this.lineTops, textYUnderLine(this.lineY, y, this.lineHeight));
     if (line !== this.currentLine) {
@@ -88,17 +103,17 @@ export class TeleprompterEngine {
       this.words.forEach((w, i) => (w.dataset.state = wordState(this.wordTops[i], line)));
     }
 
-    if (p >= 1 && !this.ended) {
-      this.ended = true;
+    if (p >= 1 && !this.hasEnded) {
+      this.hasEnded = true;
       this.pause();
       this.onEnd();
     }
   }
 
   play() {
-    if (this.ended) {
+    if (this.hasEnded) {
       this.elapsed = 0;
-      this.ended = false;
+      this.hasEnded = false;
     }
     this.playing = true;
     this.lastTimestamp = performance.now();
@@ -115,8 +130,24 @@ export class TeleprompterEngine {
   reset() {
     this.pause();
     this.elapsed = 0;
-    this.ended = false;
+    this.hasEnded = false;
     this.place();
+  }
+
+  /** Jump to a fraction of the passage (0–1). Keeps playing if it was playing. */
+  seek(progress: number) {
+    const p = Math.min(Math.max(progress, 0), 1);
+    this.elapsed = p * this.duration;
+    if (p < 1) this.hasEnded = false;
+    this.lastTimestamp = performance.now();
+    this.place();
+  }
+
+  /** Jump so that word `index` sits on the reading line. */
+  seekToWord(index: number) {
+    const top = this.wordTops[index];
+    if (top === undefined) return;
+    this.seek(progressForLine(top, this.wordTops[0] ?? 0, this.layout.distance));
   }
 
   setWpm(wpm: number) {
@@ -128,6 +159,23 @@ export class TeleprompterEngine {
 
   destroy() {
     this.pause();
+  }
+
+  private writeProgress(p: number) {
+    const el = this.els.progress;
+    el.style.setProperty("--progress", String(p));
+    const percent = Math.round(p * 100);
+    if (percent !== this.lastPercent) {
+      this.lastPercent = percent;
+      el.setAttribute("aria-valuenow", String(percent));
+    }
+    const second = Math.floor(this.elapsed / 1000);
+    if (second !== this.lastSecond) {
+      this.lastSecond = second;
+      const clock = formatClock(this.elapsed);
+      el.setAttribute("aria-valuetext", `${clock} of ${formatClock(this.duration)}`);
+      if (this.els.elapsed) this.els.elapsed.textContent = clock;
+    }
   }
 
   private tick = (timestamp: number) => {

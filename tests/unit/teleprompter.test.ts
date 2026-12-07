@@ -4,15 +4,26 @@ import { nearestLine, textYUnderLine, uniqueLineTops, wordState } from "@/lib/te
 import {
   DEFAULT_WPM,
   durationMs,
+  formatClock,
+  isTextScale,
   isWpm,
   offsetAt,
   progressAt,
+  progressForLine,
   readingLineY,
   rescaleElapsed,
   scrollLayout,
   SPEEDS,
+  TEXT_SCALES,
 } from "@/lib/teleprompter/timing";
-import { groupByParagraph, normalizeWord, speakableWord, tokenize } from "@/lib/teleprompter/tokenize";
+import {
+  groupByParagraph,
+  normalizeWord,
+  speakableWord,
+  speechText,
+  tokenAtChar,
+  tokenize,
+} from "@/lib/teleprompter/tokenize";
 
 describe("tokenize", () => {
   it("splits on whitespace with one global index across paragraphs", () => {
@@ -136,5 +147,59 @@ describe("lines", () => {
     expect(wordState(0, 60)).toBe("done");
     expect(wordState(60, 60)).toBe("now");
     expect(wordState(120, 60)).toBe("ahead");
+  });
+});
+
+describe("seeking and clocks", () => {
+  it("maps a line to the progress that puts it on the reading line", () => {
+    expect(progressForLine(50, 50, 300)).toBe(0);
+    expect(progressForLine(200, 50, 300)).toBe(0.5);
+    expect(progressForLine(350, 50, 300)).toBe(1);
+    expect(progressForLine(999, 50, 300)).toBe(1);
+    expect(progressForLine(10, 50, 300)).toBe(0);
+    expect(progressForLine(10, 50, 0)).toBe(0);
+  });
+
+  it("formats elapsed time as m:ss", () => {
+    expect(formatClock(0)).toBe("0:00");
+    expect(formatClock(9_999)).toBe("0:09");
+    expect(formatClock(83_400)).toBe("1:23");
+    expect(formatClock(-5)).toBe("0:00");
+  });
+
+  it("offers text sizes around 1", () => {
+    expect(TEXT_SCALES).toContain(1);
+    expect(isTextScale(1.15)).toBe(true);
+    expect(isTextScale(2)).toBe(false);
+  });
+});
+
+describe("speech text and word boundaries", () => {
+  const tokens = tokenize(["On Venus, a day.", "Next one"]);
+  const { text, starts } = speechText(tokens);
+
+  it("joins words with spaces and paragraphs with a blank line", () => {
+    expect(text).toBe("On Venus, a day.\n\nNext one");
+  });
+
+  it("records where each word starts", () => {
+    expect(starts.map((s, i) => text.slice(s, s + tokens[i].text.length))).toEqual(tokens.map((t) => t.text));
+  });
+
+  it("maps a boundary char index back to its word", () => {
+    expect(tokenAtChar(starts, 0)).toBe(0); // "On"
+    expect(tokenAtChar(starts, 3)).toBe(1); // "Venus,"
+    expect(tokenAtChar(starts, 5)).toBe(1); // inside "Venus,"
+    expect(tokenAtChar(starts, text.indexOf("Next"))).toBe(4);
+    expect(tokenAtChar(starts, text.length + 10)).toBe(5);
+    expect(tokenAtChar([], 0)).toBe(-1);
+  });
+
+  it("covers every curated passage exactly", () => {
+    for (const p of library) {
+      const t = tokenize(p.paragraphs);
+      const s = speechText(t);
+      t.forEach((tok, i) => expect(tokenAtChar(s.starts, s.starts[i])).toBe(i));
+    }
   });
 });

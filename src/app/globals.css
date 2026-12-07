@@ -2,44 +2,73 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* next-themes puts .dark on <html> (attribute="class"). */
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Design tokens (ARCHITECTURE.md §3.6). The book palette, in light and dark,
+ * mapped onto shadcn's semantic tokens so every shadcn component matches the
+ * book, plus book-specific tokens exposed as Tailwind colours
+ * (bg-page, text-gold, bg-stage, text-word-now …).
+ */
 @theme inline {
+  --font-sans: var(--font-body), Georgia, serif;
+  --font-serif: var(--font-display), Georgia, serif;
+  --font-heading: var(--font-cinzel), serif;
+  --font-arabic: var(--font-amiri), serif;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-body);
-  --font-serif: var(--font-display);
-  --font-heading: var(--font-cinzel);
-  --font-arabic: var(--font-amiri);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Book tokens */
+  --color-page: var(--page);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-burgundy: var(--burgundy);
+  --color-ornament: var(--ornament);
+  --color-ornament-line: var(--ornament-line);
+  --color-success: var(--success);
+  /* Paper cards (vocabulary, flashcards): the same parchment in both themes */
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-mute: var(--paper-mute);
+  --color-paper-accent: var(--paper-accent);
+  /* Leather cards ("Continue reading"): the same in both themes */
+  --color-leather: var(--leather);
+  --color-leather-deep: var(--leather-deep);
+  --color-leather-rim: var(--leather-rim);
+  --color-leather-line: var(--leather-line);
+  --color-leather-ink: var(--leather-ink);
+  --color-leather-mute: var(--leather-mute);
+  --color-seal: var(--seal);
+
+  /* Reading stage */
+  --color-stage: var(--stage);
+  --color-stage-deep: var(--stage-deep);
+  --color-stage-ink: var(--stage-ink);
+  --color-stage-mute: var(--stage-mute);
+  --color-stage-line: var(--stage-line);
+  --color-stage-control: var(--stage-control);
+  --color-word-ahead: var(--word-ahead);
+  --color-word-done: var(--word-done);
+  --color-word-now: var(--word-now);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -50,117 +79,200 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light;
+  --radius: 0.5rem;
+
+  --background: #ecdfc6;
+  --foreground: #2d1f16;
+  --card: #fbf4e4;
+  --card-foreground: #2d1f16;
+  --popover: #f6ecd8;
+  --popover-foreground: #2d1f16;
+  --primary: #7a1f2b;
+  --primary-foreground: #f6ecd8;
+  --secondary: #efe2c6;
+  --secondary-foreground: #2d1f16;
+  --muted: #e9dcc0;
+  --muted-foreground: #6f5a47;
+  --accent: #f1e2bd;
+  --accent-foreground: #5e1520;
+  --destructive: #a3341f;
+  --border: #d5c19d;
+  --input: #d5c19d;
+  --ring: #b8893b;
+
+  --page: #f6ecd8;
+  --gold: #b8893b;
+  --gold-soft: #e0b866;
+  --burgundy: #7a1f2b;
+  --ornament: #e2d0ac;
+  --ornament-line: #c9ae80;
+  --success: #2f7a4b;
+
+  /* Light reader: a sunlit parchment page */
+  --stage: #f3e8d2;
+  --stage-deep: #e6d6b6;
+  --stage-ink: #2d1f16;
+  --stage-mute: #6f5a47;
+  --stage-line: #d5c19d;
+  --stage-control: #fbf4e4;
+  --word-ahead: #a8957d;
+  --word-done: #7d6a57;
+  --word-now: #1f150e;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+
+  --background: #1b130e;
+  --foreground: #f1e4c9;
+  --card: #2c1f17;
+  --card-foreground: #f1e4c9;
+  --popover: #261a13;
+  --popover-foreground: #f1e4c9;
+  --primary: #b8485a;
+  --primary-foreground: #f6ecd8;
+  --secondary: #2c1f17;
+  --secondary-foreground: #f1e4c9;
+  --muted: #2e2016;
+  --muted-foreground: #bba68a;
+  --accent: #3a2618;
+  --accent-foreground: #e0b866;
+  --destructive: #e0715c;
+  --border: #3e2c20;
+  --input: #4a3426;
+  --ring: #c9a24a;
+
+  --page: #261a13;
+  --gold: #c9a24a;
+  --gold-soft: #e0b866;
+  --burgundy: #b8485a;
+  --ornament: #22160f;
+  --ornament-line: #4a3022;
+  --success: #7fc79b;
+
+  /* Dark reader: the original leather-and-candlelight stage */
+  --stage: #2a1b12;
+  --stage-deep: #120a06;
+  --stage-ink: #f3e6c8;
+  --stage-mute: #bba68a;
+  --stage-line: #4a3426;
+  --stage-control: #24170f;
+  --word-ahead: #7b6754;
+  --word-done: #a8937a;
+  --word-now: #fff4dc;
+}
+
+:root {
+  --paper: #f3e6c8;
+  --paper-ink: #2d1f16;
+  --paper-mute: #6f5a47;
+  --paper-accent: #7a1f2b;
+  --leather: #3a2618;
+  --leather-deep: #1b120c;
+  --leather-rim: #241710;
+  --leather-line: #3e2c20;
+  --leather-ink: #f3e6c8;
+  --leather-mute: #bba68a;
+  --seal: #b8485a;
+
+  /* Ornaments from the legacy app: the vine column and the rosette */
+  --orn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='112' viewBox='0 0 64 112'%3E%3Cg fill='none' stroke='%237a1f2b' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M32 0C12 18 12 38 32 56C52 74 52 94 32 112'/%3E%3Cpath d='M20 30c-9-1-12 7-7 10c4 2 7-2 4-5'/%3E%3Cpath d='M44 86c9 1 12-7 7-10c-4-2-7 2-4 5'/%3E%3C/g%3E%3Cg fill='%237a1f2b'%3E%3Cpath d='M27 9q9-9 18-3q-9 9-18 3z'/%3E%3Cpath d='M37 103q-9 9-18 3q9-9 18-3z'/%3E%3Cpath d='M20 44q-11-3-15 6q11 3 15-6z'/%3E%3Cpath d='M44 68q11 3 15-6q-11-3-15 6z'/%3E%3C/g%3E%3Cg transform='translate(32 56)'%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(0)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(60)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(120)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(180)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(240)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(300)'/%3E%3Ccircle r='3.6' fill='%23b8893b'/%3E%3C/g%3E%3Ccircle cx='10' cy='20' r='1.6' fill='%23b8893b'/%3E%3Ccircle cx='54' cy='92' r='1.6' fill='%23b8893b'/%3E%3C/svg%3E");
+  --ros: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='-32 -32 64 64'%3E%3Cg fill='%237a1f2b'%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(0)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(45)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(90)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(135)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(180)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(225)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(270)' opacity='.55'/%3E%3Cpath d='M0 -12q8 -10 0 -19q-8 9 0 19z' transform='rotate(315)' opacity='.55'/%3E%3C/g%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(0)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(45)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(90)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(135)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(180)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(225)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(270)'/%3E%3Cellipse rx='3.6' ry='8' cy='-8' fill='%237a1f2b' opacity='0.95' transform='rotate(315)'/%3E%3Ccircle r='4.5' fill='%23b8893b'/%3E%3C/svg%3E");
+  --side: clamp(14px, 4vw, 64px);
+}
+
+/* Book utilities: the few patterns too intricate for plain utility classes. */
+
+/* A vine-ornament column; place with fixed/absolute + left-0/right-0. */
+@utility ornament-column {
+  width: var(--side);
+  background:
+    var(--orn) center top / min(64px, var(--side)) auto repeat-y,
+    var(--ornament);
+  border-inline: 1px solid var(--ornament-line);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 6px;
+    border-inline: 1px solid color-mix(in srgb, var(--gold) 30%, transparent);
+  }
+}
+
+/* The double-ruled frame of a book page or card. */
+@utility page-frame {
+  box-shadow:
+    inset 0 0 0 5px var(--frame-bg, var(--card)),
+    inset 0 0 0 6px color-mix(in srgb, var(--burgundy) 28%, transparent);
+}
+
+/* Rosettes in two corners. */
+@utility rosette-corners {
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    background: var(--ros) center / contain no-repeat;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  &::before {
+    top: 12px;
+    left: 12px;
+  }
+  &::after {
+    right: 12px;
+    bottom: 12px;
+  }
+}
+
+/* A gold rule with a rosette in the middle. */
+@utility rosette-rule {
+  height: 22px;
+  background:
+    linear-gradient(var(--gold), var(--gold)) left center / 42% 1px no-repeat,
+    linear-gradient(var(--gold), var(--gold)) right center / 42% 1px no-repeat,
+    var(--ros) center / 22px no-repeat;
+}
+
+/* The burgundy "seal" button inner ring. */
+@utility seal {
+  box-shadow:
+    inset 0 0 0 3px var(--primary),
+    inset 0 0 0 4px color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+/* Fade the teleprompter text in and out at the top and bottom. */
+@utility reader-fade {
+  mask-image: linear-gradient(transparent, #000 16%, #000 72%, transparent);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
   }
-}
-/*
- * Scroll & Speak palette (legacy/index.html :root). Follows the system
- * light/dark setting through light-dark(), as the legacy app did, and maps
- * the shadcn tokens onto it so shadcn components match the book.
- */
-:root {
-  color-scheme: light dark;
-  --ss-bg: light-dark(#ecdfc6, #1b130e);
-  --ss-page: light-dark(#f6ecd8, #261a13);
-  --ss-ink: light-dark(#2d1f16, #f1e4c9);
-  --ss-mute: light-dark(#6f5a47, #bba68a);
-  --ss-burg: light-dark(#7a1f2b, #b8485a);
-  --ss-gold: #b8893b;
-  --ss-line: light-dark(#d5c19d, #3e2c20);
-  --ss-card: light-dark(#fbf4e4, #2c1f17);
-
-  --background: var(--ss-bg);
-  --foreground: var(--ss-ink);
-  --card: var(--ss-page);
-  --card-foreground: var(--ss-ink);
-  --popover: var(--ss-page);
-  --popover-foreground: var(--ss-ink);
-  --primary: var(--ss-burg);
-  --primary-foreground: #f6ecd8;
-  --muted-foreground: var(--ss-mute);
-  --border: var(--ss-line);
-  --input: var(--ss-line);
-  --ring: var(--ss-gold);
+  body {
+    @apply bg-background text-foreground;
+    font-size: 19px;
+    line-height: 1.55;
+    overflow-x: clip;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
 }
 
-body {
-  font-size: 19px;
-  line-height: 1.55;
-  overflow-x: clip;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
