@@ -66,3 +66,24 @@ export function scrollLayout(lineY: number, firstTop: number, lastTop: number, l
 export function offsetAt(progress: number, layout: ScrollLayout): number {
   return layout.y0 - layout.distance * progress;
 }
+
+/** The progress (0–1) at which a line whose top is `lineTop` sits on the reading line. */
+export function progressForLine(lineTop: number, firstTop: number, distance: number): number {
+  if (distance <= 0) return 0;
+  return Math.min(Math.max((lineTop - firstTop) / distance, 0), 1);
+}
+
+/** 83_400 ms → "1:23". Rounds down to the second. */
+export function formatClock(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** Text sizes for the reader (multipliers of the base size), persisted under "textScale". */
+export const TEXT_SCALES = [0.85, 1, 1.15, 1.3] as const;
+export type TextScale = (typeof TEXT_SCALES)[number];
+export const DEFAULT_TEXT_SCALE: TextScale = 1;
+
+export function isTextScale(value: unknown): value is TextScale {
+  return TEXT_SCALES.some((s) => s === value);
+}

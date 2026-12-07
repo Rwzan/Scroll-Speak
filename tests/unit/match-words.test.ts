@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getPassage } from "@/content";
 import { LOOKAHEAD, matchWords, normalizeTranscript, SpokenWordTracker } from "@/lib/speech/matchWords";
+import { missedWords } from "@/lib/speech/missedWords";
 import { normalizeWord, tokenize } from "@/lib/teleprompter/tokenize";
 
 const words = (text: string) => tokenize([text]).map((t) => t.normalized);
@@ -125,5 +126,22 @@ describe("SpokenWordTracker", () => {
     const matched = chunks.flatMap((chunk, i) => t.ingest(i, chunk.join(" "), true));
     const speakable = tokens.filter((x) => x.normalized).length;
     expect(matched).toHaveLength(speakable);
+  });
+});
+
+describe("missedWords (end screen practise list)", () => {
+  const tokens = tokenize(["On Venus, a single day lasts longer than a whole year. The day lasts."]);
+
+  it("lists words not heard, in reading order, each once, without short function words", () => {
+    const said = new Set([0, 1, 2]); // "On Venus, a"
+    expect(missedWords(tokens, said)).toEqual(["single", "day", "lasts", "longer", "whole", "year"]);
+  });
+
+  it("is empty when everything was said", () => {
+    expect(missedWords(tokens, new Set(tokens.map((t) => t.index)))).toEqual([]);
+  });
+
+  it("caps the list", () => {
+    expect(missedWords(tokens, new Set(), 2)).toEqual(["Venus", "single"]);
   });
 });

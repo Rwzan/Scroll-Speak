@@ -39,3 +39,42 @@ export function groupByParagraph(tokens: readonly Token[]): Token[][] {
   for (const token of tokens) (groups[token.paragraph] ??= []).push(token);
   return groups.filter(Boolean);
 }
+
+export type SpeechText = {
+  /** What Listen sends to speech synthesis: words joined by spaces, paragraphs by a blank line. */
+  text: string;
+  /** Character offset in `text` where each token starts (index = token index). */
+  starts: number[];
+};
+
+/**
+ * Builds the Listen text from the tokens so that a speech `boundary` event's
+ * charIndex maps back to the exact word being spoken.
+ */
+export function speechText(tokens: readonly Token[]): SpeechText {
+  let text = "";
+  const starts: number[] = [];
+  tokens.forEach((t, i) => {
+    if (i > 0) text += t.paragraph !== tokens[i - 1].paragraph ? "\n\n" : " ";
+    starts.push(text.length);
+    text += t.text;
+  });
+  return { text, starts };
+}
+
+/** The token whose text contains character `charIndex` (or the last one before it). -1 if none. */
+export function tokenAtChar(starts: readonly number[], charIndex: number): number {
+  let lo = 0;
+  let hi = starts.length - 1;
+  let found = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (starts[mid] <= charIndex) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return found;
+}
