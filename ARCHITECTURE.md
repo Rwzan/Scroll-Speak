@@ -1,6 +1,8 @@
 # Scroll & Speak — Architecture (v2)
 
-This document plans the migration of Scroll & Speak from one static `index.html` to a full-stack, AI-powered Next.js app. It is the plan to agree on **before** any code is written. Nothing here is built yet.
+This document is the plan, and now the record, of the move from one static `index.html` to a full-stack, AI-powered Next.js app.
+
+**Status:** Phases 0–4.5 are built (curated library, reader, speech, home, progress, word list, redesign). Phase 5 onward (AI generation, accounts) is planned. Deliberate deviations from the original plan are recorded as ADRs in §8.
 
 **Target stack:** Next.js (App Router) · TypeScript (strict) · Tailwind CSS · shadcn/ui · Vercel AI SDK (`ai`) · Google Gemini (`gemini-3.8-flash`) via `@ai-sdk/google` · Zod · Auth.js (optional sign-in) · Postgres + Drizzle ORM · Upstash Redis (quota) · Vitest + Playwright.
 
@@ -26,6 +28,7 @@ These decisions shape the plan:
 4. **The curated library keeps working with AI turned off.** If the API fails, has no key, or hits a rate limit, users can still read the 32 existing passages.
 5. **Static hosting is no longer enough.** An API route needs a server, so deployment moves from GitHub Pages to Vercel (see §6).
 6. **Accounts are optional.** Everything works without signing in: reading, listening, Check me, and generating (10 per day). Signing in only adds things (history across devices, a personal library). No feature is locked behind sign-in, and no screen blocks the user to ask them to sign in (§4).
+7. **Upgrade, not port.** The legacy app is the starting point for content and intent, not the target. Every phase should leave the product better than the legacy app in usability, accessibility and look, while keeping its identity: the leather-bound book, parchment and gold, Cinzel and Garamond, and the Arabic typography (ADR-1).
 
 ---
 
@@ -51,85 +54,90 @@ scroll-speak/
 ├── public/                          # Static assets (favicon etc.)
 │
 ├── src/
-│   ├── auth.ts                      # Auth.js config: providers, Drizzle adapter, callbacks (§4)
+│   ├── auth.ts                      # Auth.js config: providers, Drizzle adapter, callbacks (§4)         [Phase 7]
 │   ├── app/
-│   │   ├── layout.tsx               # Fonts (next/font), ThemeProvider, SessionProvider, <Toaster/>
-│   │   ├── page.tsx                 # Home: book intro + topic grid
-│   │   ├── globals.css              # Tailwind layers + theme tokens (parchment / leather / ink)
+│   │   ├── layout.tsx               # Fonts (next/font), ThemeProvider (next-themes), TooltipProvider, <Toaster/>
+│   │   ├── page.tsx                 # Home: book intro, continue reading, this week, the library
+│   │   ├── globals.css              # Tailwind 4 config: design tokens (light + dark), book utilities
 │   │   ├── read/
-│   │   │   └── [passageId]/page.tsx # Reading stage: curated slug or stored generated uuid
-│   │   ├── generate/
-│   │   │   └── page.tsx             # "Create a passage" form → reading stage
-│   │   ├── signin/
-│   │   │   └── page.tsx             # Sign-in page in the book style (Google, email link)
-│   │   ├── account/
-│   │   │   └── page.tsx             # History, library, scores, delete account (signed in only)
-│   │   ├── actions/                 # Server actions; each reads the user from auth(), never from input
-│   │   │   ├── history.ts           # recordReading, importLocalHistory
-│   │   │   ├── library.ts           # savePassage, removePassage
-│   │   │   └── account.ts           # deleteAccount
+│   │   │   └── [passageId]/page.tsx # Reading stage: curated slug (later also a stored generated uuid)
+│   │   ├── words/
+│   │   │   └── page.tsx             # My words: saved words and their review
+│   │   ├── generate/page.tsx        # "Create a passage" form → reading stage                             [Phase 6]
+│   │   ├── signin/page.tsx          # Sign-in page in the book style (Google, email link)                 [Phase 7]
+│   │   ├── account/page.tsx         # History, library, scores, delete account (signed in only)           [Phase 7]
+│   │   ├── actions/                 # Server actions; each reads the user from auth(), never from input   [Phase 7]
 │   │   └── api/
-│   │       ├── auth/
-│   │       │   └── [...nextauth]/route.ts # Auth.js handlers
+│   │       ├── auth/[...nextauth]/route.ts # Auth.js handlers                                              [Phase 7]
 │   │       └── passages/
-│   │           ├── generate/
-│   │           │   └── route.ts     # POST: AI passage generation (§2)
-│   │           └── quota/
-│   │               └── route.ts     # GET: passages left today for this visitor or account
+│   │           ├── generate/route.ts # POST: AI passage generation (§2)                                   [Phase 5]
+│   │           └── quota/route.ts    # GET: passages left today                                          [Phase 5]
 │   │
 │   ├── components/
-│   │   ├── ui/                      # shadcn/ui primitives (button, dialog, sheet, card, toggle-group, …)
+│   │   ├── ui/                      # shadcn/ui (Base UI flavour, ADR-2): button, dialog, dropdown-menu,
+│   │   │                            #   toggle-group, tooltip, badge, card, progress, separator, skeleton, sonner
+│   │   ├── theme/
+│   │   │   ├── ThemeProvider.tsx    # next-themes, class strategy, system default
+│   │   │   └── ThemeToggle.tsx      # Light / Dark / System menu (header and reader)
+│   │   ├── layout/
+│   │   │   ├── BookFrame.tsx        # Ornament columns + SiteHeader around non-reader pages
+│   │   │   └── SiteHeader.tsx       # Logo, Library / My words (due count), streak, theme toggle
 │   │   ├── intro/
 │   │   │   ├── BookIntro.tsx        # Opening-book animation (full page loads only; none with reduced motion)
-│   │   │   └── intro.module.css
+│   │   │   └── intro.module.css     # The one CSS module: 3D choreography (ADR-4)
 │   │   ├── home/
-│   │   │   ├── Library.tsx          # "Surprise me", topic medallions, subtopic sheet (native <dialog>)
-│   │   │   └── home.module.css      # Parchment page, ported from the legacy CSS
-│   │   ├── generate/
-│   │   │   └── GenerateForm.tsx     # Topic, cultural angle/region, length + "N of 10 left today"
-│   │   ├── auth/
-│   │   │   ├── UserMenu.tsx         # Header: "Sign in" button, or avatar menu when signed in
-│   │   │   ├── SignInButtons.tsx
-│   │   │   └── SaveNudge.tsx        # Small, dismissible "Sign in to save this" prompt
-│   │   └── reader/
-│   │       ├── reader.module.css    # Stage styles ported from the legacy CSS
-│   │       ├── messages.ts          # Speech error and status messages
-│   │       ├── ReaderStage.tsx      # Composition root for reading (§3)
-│   │       ├── StageFallback.tsx    # Empty dark stage: Suspense fallback / App Shell
-│   │       ├── Teleprompter.tsx     # Viewport, reading line, word spans
-│   │       ├── ReaderControls.tsx   # Play/pause, restart, speed, listen, mic
-│   │       ├── ProgressBar.tsx
-│   │       ├── Countdown.tsx
-│   │       ├── EndScreen.tsx        # Vocabulary cards + comprehension question
-│   │       ├── VocabularyCard.tsx
-│   │       └── ComprehensionCheck.tsx
+│   │   │   ├── Library.tsx          # Composes the home: cards, library heading, grid, sheet
+│   │   │   ├── ContinueCard.tsx     # "Continue reading" (resume at the saved place) or a welcome card
+│   │   │   ├── WeekCard.tsx         # This week: days read, totals, streak, Surprise me
+│   │   │   ├── TopicGrid.tsx        # Topic medallions with "n of 4 read"
+│   │   │   └── SubtopicSheet.tsx    # shadcn Dialog: bottom sheet on phones, panel from sm
+│   │   ├── reader/
+│   │   │   ├── ReaderStage.tsx      # Composition root for reading (§3.1)
+│   │   │   ├── ReaderHeader.tsx     # Back, where you are, text size, theme
+│   │   │   ├── ProgressScrubber.tsx # role="slider": drag / keys to seek, times
+│   │   │   ├── Teleprompter.tsx     # Word spans: data-state (engine), data-said, data-spoken
+│   │   │   ├── ReaderControls.tsx   # Speed, Previous / Restart / Play / Next, Listen, Check me
+│   │   │   ├── Countdown.tsx
+│   │   │   ├── EndScreen.tsx        # Score, vocabulary (save), words to practise (save)
+│   │   │   ├── VocabularyCard.tsx
+│   │   │   ├── StageFallback.tsx    # Empty stage: Suspense fallback / App Shell
+│   │   │   ├── messages.ts          # Speech error and status messages
+│   │   │   └── ComprehensionCheck.tsx                                                                   [Phase 6]
+│   │   ├── words/
+│   │   │   ├── MyWords.tsx          # Saved words, familiarity, remove, start review
+│   │   │   └── ReviewSession.tsx    # Flashcards: hear, reveal, "Knew it" / "Not yet"
+│   │   ├── generate/GenerateForm.tsx                                                                    [Phase 6]
+│   │   └── auth/                    # UserMenu, SignInButtons, SaveNudge                                  [Phase 7]
 │   │
 │   ├── hooks/
-│   │   ├── useTeleprompter.ts       # rAF loop, play state, measuring, keyboard
-│   │   ├── useSpeechSynthesis.ts
-│   │   ├── useSpeechRecognition.ts
-│   │   ├── useReadingSpeed.ts       # WPM persisted to localStorage (`wpm` key, as today)
-│   │   └── useGeneratePassage.ts    # Client fetch wrapper for the API route
+│   │   ├── useTeleprompter.ts       # Engine + status (idle…ended), countdown, seek, keyboard (§3.3)
+│   │   ├── useSpeechSynthesis.ts    # { supported, speaking, speak(text, {rate, onEnd, onWord}), cancel }
+│   │   ├── useSpeechRecognition.ts  # { supported, listening, saidIndices, error, start, stop, reset }
+│   │   ├── useReadingSpeed.ts       # useReadingSpeed ("wpm") and useTextScale ("textScale")
+│   │   ├── useReducedMotion.ts
+│   │   └── useGeneratePassage.ts    # Client fetch wrapper for the API route                              [Phase 6]
 │   │
 │   ├── lib/
 │   │   ├── schemas/
 │   │   │   ├── passage.ts           # Zod: Passage, GeneratedPassage, VocabEntry, ComprehensionQuestion, GenerateRequest
 │   │   │   └── topic.ts             # Topic and Subtopic types
 │   │   ├── teleprompter/
-│   │   │   ├── tokenize.ts          # paragraphs → tokens with global word indices
-│   │   │   ├── timing.ts            # duration(wpm), progress → translateY
-│   │   │   ├── lines.ts             # nearest-line lookup for highlighting
-│   │   │   └── engine.ts            # TeleprompterEngine: rAF loop, writes to the DOM (framework-free)
+│   │   │   ├── tokenize.ts          # Tokens, speechText (Listen text + word offsets), tokenAtChar
+│   │   │   ├── timing.ts            # Duration, progress, seek (progressForLine), clock, speeds, text sizes
+│   │   │   ├── lines.ts             # Nearest-line lookup for highlighting
+│   │   │   └── engine.ts            # TeleprompterEngine: rAF loop, writes to the DOM (ADR-3)
 │   │   ├── speech/
-│   │   │   └── matchWords.ts        # matchWords (legacy markSaid) + SpokenWordTracker for interim results
-│   │   ├── ai/
-│   │   │   ├── model.ts             # google(GEMINI_MODEL); one place to swap models
-│   │   │   ├── prompts.ts           # System + user prompt builders
-│   │   │   └── validatePassage.ts   # Checks that run after generation (§2.5)
-│   │   ├── picker.ts                # pickPassage (legacy no-repeat choose), poolFor, selectionFor
-│   │   ├── reading-session.ts       # Tab session (sessionStorage): current selection + seen passages
-│   │   ├── quota.ts                 # Daily limit: browser cookie, account and IP keys (§2.6, §4.4)
-│   │   └── history.ts               # One API for history: localStorage when anonymous, server when signed in
+│   │   │   ├── matchWords.ts        # matchWords (legacy markSaid) + SpokenWordTracker (ADR-10)
+│   │   │   └── missedWords.ts       # Words "Check me" didn't hear, for the end screen
+│   │   ├── ai/                      # model.ts, prompts.ts, validatePassage.ts                            [Phase 5]
+│   │   ├── local-store.ts           # Typed localStorage store + useSyncExternalStore hook
+│   │   ├── progress.ts              # History schema; continue reading, topic progress, week, streak (pure)
+│   │   ├── words.ts                 # Word list schema; save, remove, Leitner review schedule (pure)
+│   │   ├── history.ts               # One API for history and words: localStorage now, server in Phase 7
+│   │   ├── trail.ts                 # Previous / Next trail (pure, ADR-8)
+│   │   ├── picker.ts                # pickPassage (no repeats until all read), poolFor, selectionFor
+│   │   ├── reading-session.ts       # Tab session (sessionStorage): selection, seen, trail, resume (ADR-7)
+│   │   └── quota.ts                 # Daily limit: browser cookie, account and IP keys                    [Phase 5]
 │   │
 │   ├── db/
 │   │   ├── schema.ts                # Drizzle tables (§4.3)
@@ -341,22 +349,29 @@ A response can match the schema and still be unusable in the reader. These check
 
 ## 3. Integrating the teleprompter UI
 
-The aim is to keep the current reading experience exactly as it is (countdown, reading line, word highlighting, tap a word to hear it, Listen, Check me, speed presets, keyboard shortcuts) while splitting today's global-state script into testable parts.
+The aim is to keep everything the legacy reader did (countdown, reading line, line highlighting, tap a word to hear it, Listen, Check me, speed presets, keyboard shortcuts), split into testable parts, **and to make it better** (decision 7): seeking, text size, word-by-word highlighting during Listen, Previous, saved progress, light and dark readers, and an end screen that turns mistakes into practice.
 
-### 3.1 Layers
+### 3.1 Layers and contracts
 
 ```text
-ReaderStage (client, composition root, owns `passage`)
- ├─ useTeleprompter(passage, wpm) ──► { viewportRef, textRef, state, play, pause, restart, seek }
- ├─ useSpeechSynthesis()          ──► { speak(text, rate), cancel, speaking, supported }
- ├─ useSpeechRecognition(tokens)  ──► { start, stop, listening, saidIndices, error, supported }
- ├─ useReadingSpeed()             ──► [wpm, setWpm]   (localStorage "wpm")
+ReaderStage (client, composition root, owns `passage`; mounted with key={passage.id})
+ ├─ useTeleprompter({ wpm, startAt, onExit, onEnded, onRestart, keyboard })
+ │     ──► { viewportRef, textRef, lineRef, progressRef, elapsedRef, totalRef,
+ │           status: "idle" | "countdown" | "playing" | "paused" | "ended", count, reducedMotion,
+ │           play, pause, toggle, restart, seek(fraction), seekToWord(index), getProgress }
+ ├─ useSpeechSynthesis()   ──► { supported, speaking, speak(text, { rate, onEnd, onWord }), cancel }
+ ├─ useSpeechRecognition({ words })
+ │     ──► { supported, listening, saidIndices: ReadonlySet<number>, error: { problem, id } | null,
+ │           start(): boolean, stop, reset }
+ ├─ useReadingSpeed() / useTextScale()   ──► [value, set]   (localStorage "wpm", "textScale")
+ ├─ useWordList() + addWord / deleteWord, saveProgress / saveCompletion   (lib/history)
  │
- ├─ <Teleprompter tokens viewportRef textRef saidIndices onWordTap />
- ├─ <ReaderControls state wpm … />
- ├─ <ProgressBar />        (progress written through a ref, not React state)
+ ├─ <ReaderHeader />        back, where, text size, theme
+ ├─ <ProgressScrubber />    slider; the engine writes --progress and aria-valuenow/-text each frame
+ ├─ <Teleprompter paragraphs saidIndices spokenIndex onWordTap />
  ├─ <Countdown />
- └─ <EndScreen passage />  (vocabulary + ComprehensionCheck)
+ ├─ <ReaderControls />      speed · Previous · Restart · Play/Pause · Next · Listen · Check me
+ └─ <EndScreen />           score · vocabulary (save) · words to practise (save) · ComprehensionCheck [Phase 6]
 ```
 
 ### 3.2 Pure logic (`src/lib/teleprompter/`)
@@ -378,23 +393,25 @@ All of these get Vitest unit tests. This is where regressions show up when peopl
 
 ### 3.3 `useTeleprompter`: how it stays smooth in React
 
-- **Render once.** `<Teleprompter>` renders each token as `<span data-i={index}>`, with paragraph breaks between groups. It re-renders only when the passage or `saidIndices` changes.
-- **Animate through refs.** The `requestAnimationFrame` loop keeps `elapsed`, `lastTs` and `rafId` in `useRef` and writes `textRef.current.style.transform` and the progress bar width directly. React state changes only for coarse events: `status` (`idle | countdown | playing | paused | ended`) and the current line index.
-- **Measure** span `offsetTop`s and the reading-line position (42% of viewport height, as today) on mount, on font load (`document.fonts.ready`), and through a `ResizeObserver`. Call `rescaleElapsed` when the speed changes.
-- **Line highlighting** sets `data-state="done" | "now" | "ahead"` on each word span, and only when the current line changes. This avoids re-rendering hundreds of spans.
-- **The engine** (`lib/teleprompter/engine.ts`) is a small class with `measure`, `place`, `play`, `pause`, `reset` and `setWpm`, ported from the legacy functions. `useTeleprompter` creates it in an effect and connects it to React state.
-- **Clean up.** Cancel the rAF loop and timers, call `speechSynthesis.cancel()` and stop recognition on unmount and on route change. This replaces today's `stopAll()`.
-- **Keyboard:** `Space`, `R` and `Escape` are registered in the hook while the stage is mounted.
-- **Reduced motion:** `prefers-reduced-motion` turns off the word colour transition. The 3-2-1 countdown and the scrolling stay, as in the legacy app: they are timing the user controls, not decorative motion.
-- **Route and instant navigation:** `/read/[passageId]` reads `params` inside `<Suspense>` with `StageFallback` as the fallback. That is what this Next.js version's instant-navigation check expects, and every passage link shares one App Shell (the empty dark stage). `generateStaticParams` prerenders all curated passages, so a page load gets the full passage in the HTML. An unknown id renders the 404 page. Because the response is streamed, the HTTP status is 200 and Next.js adds `noindex`.
+- **Render once.** `<Teleprompter>` renders each token as `<span data-i={index}>`. It re-renders only when the passage, `saidIndices` or the spoken word changes.
+- **Animate through the engine.** `TeleprompterEngine` (ADR-3) runs the `requestAnimationFrame` loop and writes the text `transform`, the scrubber's `--progress`, `aria-valuenow`/`aria-valuetext` and the time labels directly. React state changes only for `status` and the countdown number.
+- **Status.** `idle` (waiting for Play) · `countdown` · `playing` · `paused` · `ended`.
+- **Reduced motion** (`prefers-reduced-motion`) **skips the countdown**: the reader starts `idle` and waits for Play, and Restart returns to `idle` at the top. Colour transitions and the intro are off too.
+- **Seek.** `seek(fraction)` jumps (cancelling a countdown; playing stays playing, otherwise paused). `seekToWord(i)` puts a word on the reading line (used to follow the voice during Listen). The scrubber is a `role="slider"`: drag, click, ←/→/Home/End. Outside it, ←/→ jump 5%.
+- **Measure** word `offsetTop`s and the reading line (42% of the viewport) on mount, on font load, and through a `ResizeObserver` on the viewport *and* the text (so a text-size change re-measures). `rescaleElapsed` keeps the place when the speed changes.
+- **Line highlighting** sets `data-state="done" | "now" | "ahead"` on each word span, only when the line changes.
+- **Resume.** `startAt` starts at a saved place ("Continue reading").
+- **Keyboard:** Space, R, ←/→ while reading; Escape always goes back to the library (also on the end screen, where the others are off).
+- **Clean up and hide.** Effects stop the loop, timers, speech and recognition. Because Next.js keeps visited pages alive in `<Activity>` (ADR-6), layout-effect clean-ups also reset the status, the end screen and the marks, and save the reading place.
+- **Route and instant navigation:** see ADR-5.
 
 ### 3.4 Speech hooks
 
-- `useSpeechSynthesis` picks an `en-US` voice once `voiceschanged` fires, and exposes `supported`. Tapping a word pauses the teleprompter and speaks the cleaned token at rate 0.8, as today.
-- `useSpeechRecognition` wraps `SpeechRecognition` / `webkitSpeechRecognition` and passes transcripts to `matchWords(tokens, pointer, heard)`. This is today's `markSaid` (look ahead 6 words from the pointer), moved into a pure function with tests. It reports problems (`unsupported`, `blocked`, `no-microphone`, `network`, `unavailable`) that the UI shows as toasts. The rest of the reader keeps working when recognition is unavailable.
-- **Interim results:** with `interimResults` on, the browser re-sends a growing transcript ("on" → "on venus" → …). The legacy app matched the whole transcript each time, so words it had already matched were searched for again further ahead and could underline the wrong word (e.g. the second "a"). `SpokenWordTracker` remembers how many words of each result it has used. It holds back the last word of an interim result, which often still changes, and uses everything in a final one.
-- **Marks on the page:** like the engine's highlighting, recognised words get `data-said` set directly on their spans, so the text block does not re-render. Restart (button or R) cancels speech, clears the marks and resets matching, as the legacy `stopAll()` did. Leaving the reader stops speech and recognition (hook clean-up).
-- **Toasts** (shadcn Sonner) appear top-center, below the reader's top bar, with the legacy parchment look. At the bottom they covered the Play/Pause button for 4 seconds, which an end-to-end test now guards against on desktop and mobile.
+- **`useSpeechSynthesis`** exposes `supported` (false on the server and in browsers without speech), `speaking`, `speak` and `cancel`. It picks an `en-US` voice once voices load, and cancels speech on unmount. `speak` accepts `onWord(charIndex)`, fed by the utterance's `boundary` events.
+- **Word-by-word Listen.** Listen speaks `speechText(tokens)`: the same tokens the reader shows, with the start offset of each word. A boundary event's `charIndex` maps back to a word (`tokenAtChar`), which is highlighted (`data-spoken`) and brought to the reading line (`seekToWord`). Voices that report no boundaries simply read without the highlight (ADR-9).
+- **`useSpeechRecognition({ words })`** exposes `supported`, `listening`, `saidIndices` (the words recognised so far, as state), `error` (`{ problem, id }`, where problem is `unsupported | blocked | no-microphone | network | unavailable`; the id makes a repeat a new event), `start` (returns whether it started), `stop` and `reset`. The reader shows `error` as a toast and passes `saidIndices` to `<Teleprompter>` (underlines).
+- **Matching** is the legacy `markSaid` look-ahead (`matchWords`), plus `SpokenWordTracker` for interim results (ADR-10).
+- **Toasts** (shadcn Sonner) appear top-center, below the top bars, so they never cover the controls (an end-to-end test checks desktop and mobile).
 
 ### 3.5 Where AI passages enter
 
@@ -409,11 +426,20 @@ Until Phase 7, generated passages are kept in `sessionStorage`, so that refreshi
 
 ### 3.6 Styling
 
-- The current parchment, leather and ink look becomes CSS variables in `globals.css`, mapped into the Tailwind theme. shadcn/ui components use those tokens, so dialogs and sheets look like part of the book and not like the default shadcn style.
-- The per-topic colour (`--c` today) becomes a CSS variable set on `ReaderStage` and the topic cards.
-- Light and dark follow the system setting through CSS `light-dark()`, as in the legacy app (it had no theme switch). The palette lives in `globals.css` as `--ss-*` variables, and the shadcn tokens (`--background`, `--primary`, …) are mapped onto it. `next-themes` is not used.
-- **Pages stay alive after navigation.** With Cache Components, Next.js hides visited pages in React's `<Activity>` instead of unmounting them (up to 3). Effects clean up (the engine, speech and recognition stop), but state and DOM survive. The reader resets its state in `useLayoutEffect` clean-ups (status, countdown, end screen, Listen, "Check me" marks), so a passage you come back to with the browser's Back starts fresh. The subtopic sheet closes the same way. IDs use `useId`, because several reader pages can be in the DOM at once.
-- Fonts load through `next/font/google`, which hosts them on your own domain. This also removes today's direct request to Google Fonts (see README's privacy section).
+- **Tailwind 4 tokens.** `globals.css` holds the design tokens in light (`:root`) and dark (`.dark`): shadcn's semantic tokens (`background`, `primary`, `muted`, `border`, `ring` …) mapped onto the book palette, plus book tokens exposed as Tailwind colours: `page`, `gold`, `burgundy`, `ornament`, `paper*` (vocabulary and flashcards), `leather*` ("Continue reading"), and `stage*` / `word-*` for the reader. Components use these classes, not hex values.
+- **Book utilities** (`@utility`): `ornament-column`, `page-frame` (double rule), `rosette-corners`, `rosette-rule`, `seal` (the burgundy button ring), `reader-fade`.
+- **shadcn/ui** (Base UI flavour, ADR-2): Button, Dialog (subtopic sheet), DropdownMenu (theme), ToggleGroup (speed), Tooltip (icon buttons), Badge, Sonner. They take the book look from the tokens.
+- **Light and dark** with `next-themes` (class strategy, system default, choice remembered). The toggle is in the site header and the reader. The **reader has its own light and dark stages**: parchment by day, leather and candlelight by night (ADR-11).
+- **Typography:** Cinzel (headings), EB Garamond (body), Cormorant Garamond (italic accents), Amiri (Arabic, with `lang="ar" dir="rtl"`), all through `next/font`. The reader text scales with `--reader-scale` (text size control).
+- **Per-topic colour** is the CSS variable `--c`, used as `bg-(--c)`.
+- The intro keeps its 3D choreography in a CSS module (ADR-4).
+
+### 3.7 Progress, words and navigation
+
+- **History** (`lib/progress.ts` + `lib/history.ts`, localStorage `ss:history`): finished passages (with Check me counts) and the passage in progress. From it: **Continue reading** (resume between 3% and 95%), **topic progress** ("2 of 4 read"), **this week** (Monday to Sunday), the **streak** (days in a row, alive until today ends) and week totals. The reading place is saved when you pause, leave or close the tab.
+- **My words** (`lib/words.ts`, localStorage `ss:words`): words saved from the vocabulary cards or from **Words to practise** (words Check me didn't hear, without short function words). Review is a five-box Leitner schedule (0, 1, 3, 7, 14 days): a known word moves up a box, a missed word goes back to box 1. The header shows how many are due.
+- **Previous / Next** (`lib/trail.ts`, ADR-8): a browser-history-like trail of passages opened in this tab. Previous steps back; Next steps forward through visited passages, then picks a new one from the current selection (no repeats until all were read).
+- Phase 7 moves history and words to the server for signed-in users behind the same `lib/history` functions (§4.5).
 
 ---
 
@@ -531,13 +557,16 @@ Each phase ends with something that can be checked on its own. Don't start the n
 
 ### Phase 4: Home, intro and end screen
 - `BookIntro`, `TopicGrid`, `SubtopicSheet`, "Surprise me", the no-repeat picker (`seen` set), `EndScreen` with vocabulary audio, and Next/Previous.
-- **Done when:** the full curated experience matches the legacy app, and the legacy app can be removed from the main navigation.
-- ✅ **Done.** Screenshots of the home page (light, dark, mobile), the subtopic sheet, the intro and the end screen match the legacy app. Choices made along the way:
-  - The topic grid and the sheet are one component, `Library`. The sheet is a native `<dialog>` (focus, Escape and backdrop for free), not shadcn's Sheet.
-  - Like the legacy app there is **Next** but no Previous button; the browser's Back goes to the previous passage.
-  - The current selection (topic or subtopic) and the seen passages are kept in `sessionStorage` for the tab. A passage opened from a link continues in its whole topic.
-  - The intro plays on a full page load, as in the legacy app, but not when you come back to the library from a passage.
-  - Playwright tests freeze the fake clock (`freezeClock`). `clock.install()` alone lets time flow, which made countdown checks depend on how fast the page loaded.
+- **Done when:** the full curated experience works without the legacy app.
+- ✅ **Done**, but built as a close copy of the legacy app (CSS modules, a native dialog, no Previous, no theme toggle). Phase 4.5 corrects that (ADR-1).
+
+### Phase 4.5: Redesign and alignment with the plan
+- **Goal:** upgrade, not port (decision 7). Direction "A · Refined book" was chosen from two mock-ups.
+- **Structure and contracts:** hook interfaces as in §3.1 (`idle`, `seek`, reduced motion skipping the countdown; speech hooks with `supported`, `saidIndices`, `error`), Previous, the planned component names (`TopicGrid`, `SubtopicSheet`), `lib/history`.
+- **Styling:** Tailwind tokens and book utilities, shadcn/ui components, `next-themes` with a light/dark/system toggle; CSS modules removed except the intro (ADR-4).
+- **Upgrades:** word-by-word Listen highlighting, a seekable progress bar, text size, Continue reading, topic progress, this week and the streak, Words to practise, a personal word list with review (`/words`), light and dark readers.
+- **Done when:** lint, typecheck, unit tests, build and the end-to-end suite pass; screenshots checked in light, dark and mobile.
+- ✅ **Done.** 145 unit tests and 40 end-to-end tests. End-to-end tests now run against the production build locally as well (ADR-12).
 
 ### Phase 5: AI generation API (server only)
 - `lib/ai/*`, the route handler, `validatePassage`, `lib/quota.ts` (anonymous cookie, IP backstop, reserve and refund), and `GET /api/passages/quota`.
@@ -608,3 +637,30 @@ Each phase ends with something that can be checked on its own. Don't start the n
 | 5 | **Model: `gemini-3.8-flash`.** | Default in `lib/ai/model.ts`. It can be overridden with `GEMINI_MODEL`. |
 
 Still open, but nothing is blocked: the daily-reset timezone (`Asia/Riyadh` is a placeholder), and whether signed-in users should later get a higher limit (`QUOTA_DAILY_LIMIT_USER`).
+
+---
+
+## 8. Architecture Decision Records
+
+Deliberate deviations from the original plan, and decisions the plan didn't cover. Each has a reason; revisit them when the reason changes.
+
+| ADR | Decision | Why |
+| --- | --- | --- |
+| **ADR-1** | **Upgrade, not port.** Phases 2–4 were built to match the legacy app; Phase 4.5 redesigned them as an upgrade (direction A). | The goal is a better product. The legacy app supplies content, intent and identity, not the target. |
+| **ADR-2** | **shadcn/ui in its Base UI flavour** (`base-nova`), not Radix. | It is what `shadcn init` installs for this project. The APIs differ (`render` prop instead of `asChild`, array values in toggle groups), so components follow Base UI's API. |
+| **ADR-3** | **The teleprompter loop is a framework-free class** (`TeleprompterEngine`), not code inside the hook. | It writes to the DOM every frame. As a class it is isolated from React's render rules, easy to read next to the legacy functions, and the hook stays small. |
+| **ADR-4** | **The intro keeps one CSS module.** Everything else uses Tailwind. | The opening book is a 3D choreography (perspective, preserve-3d, phased transitions on many leaves). As utility classes it would be unreadable; it's self-contained and never themed. |
+| **ADR-5** | **The reader route reads `params` inside `<Suspense>`**; an unknown passage returns the 404 page with HTTP 200 and `noindex`. | Required by this Next.js version's instant-navigation check (one shared App Shell for all passage links). With Cache Components the response is streamed, so the status code is fixed before the 404 is known. Curated passages are still prerendered in full. |
+| **ADR-6** | **Pages stay alive after navigation (`<Activity>`)**: reader state is reset, and the reading place saved, in `useLayoutEffect` clean-ups; IDs use `useId`. | Next.js with Cache Components hides visited pages instead of unmounting them. Without the resets, Back showed a stale end screen. Layout clean-ups run before the engine's own clean-up, which matters for saving the place. |
+| **ADR-7** | **Tab session in `sessionStorage`** (selection, seen passages, trail, resume request); **history and words in `localStorage`** through `lib/history` until Phase 7. | The session belongs to one tab; history and words outlive it. One module hides the storage so Phase 7 can add the server without changing components. |
+| **ADR-8** | **Previous / Next follow a trail** (like browser history), not library order. | Next picks at random without repeats, so "previous in the library" would not be where the reader came from. |
+| **ADR-9** | **Word-by-word Listen uses speech `boundary` events and degrades silently.** | Many network voices don't report word boundaries. Then Listen reads normally without the highlight, which is no worse than before. |
+| **ADR-10** | **`SpokenWordTracker`** sits on top of the legacy matcher. | Interim recognition results re-send growing transcripts; the legacy matcher counted words twice and could underline the wrong one. |
+| **ADR-11** | **The reader has light and dark stages** (the legacy stage was always dark). | The theme toggle should apply everywhere. The light stage is a parchment page; the dark one keeps the candlelit leather. |
+| **ADR-12** | **End-to-end tests run against the production build**, with a frozen clock, and `waitForReader` steps the clock a frame at a time until the reader is ready. | The dev server streams pages using timers that a frozen clock never fires, and React reveals streamed Suspense content on a timer. A frozen clock is what makes the countdown and scrolling tests deterministic. |
+| **ADR-13** | **Toasts top-center.** | At the bottom they covered Play/Pause for four seconds. |
+| **ADR-14** | **`Passage` keeps `subject`, `partOfSpeech` and `comprehensionQuestion` optional**; `GeneratedPassage` requires them. | The curated library doesn't have them yet (questions arrive in Phase 6); AI output must. |
+| **ADR-15** | **Topic icons are JSX** (`content/topic-icons.tsx`), not files in `public/icons/`. | A separate SVG file can't use `currentColor`, which the topic colours rely on. |
+| **ADR-16** | **No `tailwind.config.ts`.** | Tailwind 4 is configured in CSS (`globals.css`). |
+| **ADR-17** | **"My words" and the review schedule are new** (not in the original plan). | Requested in the redesign: missed words become practice, and saved words come back for review. |
+

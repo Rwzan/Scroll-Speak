@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectToast, freezeClock, installFakes, type FakeOptions } from "./fakes";
+import { expectToast, freezeClock, installFakes, progressPercent, waitForReader, type FakeOptions } from "./fakes";
 
 /**
  * Speech in the reader, with the fake Web Speech APIs from ./fakes.
@@ -8,15 +8,15 @@ import { expectToast, freezeClock, installFakes, type FakeOptions } from "./fake
  */
 
 const stage = (page: Page) => page.getByRole("region", { name: "Reading stage" });
-const listen = (page: Page) => page.getByRole("button", { name: "Listen" });
-const checkMe = (page: Page) => page.getByRole("button", { name: "Check me" });
+const listen = (page: Page) => stage(page).getByRole("button", { name: "Listen" });
+const checkMe = (page: Page) => stage(page).getByRole("button", { name: "Check me" });
 const said = (page: Page) => page.locator("[data-i][data-said]");
 
 async function openPlaying(page: Page, fakes: FakeOptions = { recognition: true }) {
   await installFakes(page, fakes);
   await freezeClock(page);
   await page.goto("/read/a-day-longer-than-a-year");
-  await expect(page.getByTestId("progress")).toHaveAttribute("style", /width/);
+  await waitForReader(page);
   await page.clock.runFor(2100);
   await expect(stage(page)).toHaveAttribute("data-status", "playing");
 }
@@ -57,12 +57,35 @@ test("Listen reads the passage, and stops on a second press or at the end", asyn
   expect(await page.evaluate(() => window.__speech.cancelled)).toBeGreaterThan(before);
 });
 
+test("Listen highlights the spoken word and keeps it on the reading line", async ({ page }) => {
+  await openPlaying(page);
+  await listen(page).click();
+  const text = (await lastSpoken(page))!.text;
+  const before = await progressPercent(page);
+
+  // The voice reaches "Stranger" (later in the passage): it is highlighted and scrolled to.
+  await page.evaluate((i) => window.__boundary(i), text.indexOf("Stranger"));
+  const stranger = page.locator("[data-i][data-spoken]");
+  await expect(stranger).toHaveCount(1);
+  await expect(stranger).toHaveText("Stranger");
+  expect(await progressPercent(page)).toBeGreaterThan(before);
+
+  // The next word takes over the highlight
+  await page.evaluate((i) => window.__boundary(i), text.indexOf("still,"));
+  await expect(page.locator("[data-i][data-spoken]")).toHaveText("still,");
+
+  // At the end the highlight goes away
+  await page.evaluate(() => window.__finishSpeech());
+  await expect(page.locator("[data-i][data-spoken]")).toHaveCount(0);
+});
+
 test("Check me underlines spoken words, and restart clears them", async ({ page }) => {
   await openPlaying(page);
 
   await checkMe(page).click();
   await expect(checkMe(page)).toHaveAttribute("aria-pressed", "true");
   await expectToast(page, "Listening… read out loud.");
+  await expect(stage(page).getByText(/Check me · 0 words said/)).toBeVisible();
 
   // Interim result: the last word is held back until it is final
   await page.evaluate(() => window.__say(0, "on venus a single", false));
@@ -70,6 +93,7 @@ test("Check me underlines spoken words, and restart clears them", async ({ page 
   await page.evaluate(() => window.__say(0, "on venus a single day", true));
   await expect(said(page)).toHaveCount(5);
   await expect(page.locator('[data-i="4"]')).toHaveAttribute("data-said", "");
+  await expect(stage(page).getByText(/Check me · 5 words said/)).toBeVisible();
 
   // Restart (R) clears the marks but keeps listening
   await page.locator("body").press("r");
@@ -98,7 +122,7 @@ test("without speech recognition, Check me explains and the reader keeps working
   await expectToast(page, "“Check me” needs Chrome or Edge.");
   await expect(checkMe(page)).toHaveAttribute("aria-pressed", "false");
 
-  await page.getByRole("button", { name: "Pause" }).click();
+  await stage(page).getByRole("button", { name: "Pause" }).click();
   await expect(stage(page)).toHaveAttribute("data-status", "paused");
   await page.locator('[data-i="1"]').click();
   expect((await lastSpoken(page))?.text).toBe("Venus");
@@ -126,7 +150,7 @@ for (const [name, viewport] of [
     await checkMe(page).click();
     await expectToast(page, "Listening… read out loud.");
     // A normal click (no force): fails if the toast is on top of the button.
-    await page.getByRole("button", { name: "Pause" }).click({ timeout: 2000 });
+    await stage(page).getByRole("button", { name: "Pause" }).click({ timeout: 2000 });
     await expect(stage(page)).toHaveAttribute("data-status", "paused");
   });
 }

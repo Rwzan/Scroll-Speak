@@ -1,69 +1,114 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freezeClock } from "./fakes";
+import { freezeClock, progressPercent, waitForReader } from "./fakes";
 
 /**
- * Reader flow with a fake clock: timers, requestAnimationFrame and
- * performance.now() only advance when the test says so, which makes the
- * countdown and the scroll deterministic and lets us jump to the end.
+ * The reader with a frozen clock: timers, requestAnimationFrame and
+ * performance.now() only advance with clock.runFor, so the countdown and the
+ * scroll are deterministic.
  */
 
 const PASSAGE = "/read/a-day-longer-than-a-year";
 const COUNTDOWN_MS = 3 * 700;
 
 const stage = (page: Page) => page.getByRole("region", { name: "Reading stage" });
-const playButton = (page: Page) => page.getByRole("button", { name: /^(Play|Pause|Done)$/ });
-const progress = (page: Page) => page.getByTestId("progress");
-const progressPercent = async (page: Page) =>
-  parseFloat((await progress(page).evaluate((el) => (el as HTMLElement).style.width)) || "0");
+const playButton = (page: Page) => stage(page).getByRole("button", { name: /^(Play|Pause|Read again)$/ });
+const scrubber = (page: Page) => page.getByRole("slider", { name: "Reading progress" });
 
-/** Waits until React has hydrated and the engine has placed the text (it writes the bar width). */
 async function openReader(page: Page, path = PASSAGE) {
   await freezeClock(page);
   await page.goto(path);
-  await expect(progress(page)).toHaveAttribute("style", /width/);
-}
-
-async function blurFocus(page: Page) {
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await waitForReader(page);
 }
 
 test("countdown, play, pause, restart and end", async ({ page }) => {
   await openReader(page);
 
-  // Countdown 3 → 2 → 1, then scrolling starts
   await expect(page.getByTestId("countdown")).toHaveText("3");
-  await expect(playButton(page)).toHaveText("Pause");
+  await expect(stage(page)).toHaveAttribute("data-status", "countdown");
   await page.clock.runFor(700);
   await expect(page.getByTestId("countdown")).toHaveText("2");
   await page.clock.runFor(1400);
   await expect(page.getByTestId("countdown")).toBeHidden();
   await expect(stage(page)).toHaveAttribute("data-status", "playing");
 
-  // The text moves and a line is highlighted
   await page.clock.runFor(5000);
   expect(await progressPercent(page)).toBeGreaterThan(0);
   await expect(page.locator('[data-i][data-state="now"]').first()).toBeVisible();
+  await expect(page.getByText(/^0:0[45]$/)).toBeVisible(); // elapsed label
 
-  // Pause holds the position
   await playButton(page).click();
-  await expect(playButton(page)).toHaveText("Play");
+  await expect(playButton(page)).toHaveAccessibleName("Play");
   const paused = await progressPercent(page);
   await page.clock.runFor(3000);
   expect(await progressPercent(page)).toBe(paused);
 
-  // Restart goes back to the top and counts down again
-  await page.getByRole("button", { name: "Restart" }).click();
+  await page.getByRole("button", { name: "Restart (R)" }).click();
   await expect(page.getByTestId("countdown")).toHaveText("3");
   expect(await progressPercent(page)).toBe(0);
 
-  // Run to the end: "Done", full progress, then the end screen covers the stage
-  // (end-screen.spec.ts tests what is on it)
-  await page.clock.runFor(COUNTDOWN_MS);
-  await page.clock.runFor(60_000);
-  await expect(playButton(page)).toHaveText("Done");
+  await page.clock.runFor(COUNTDOWN_MS + 60_000);
   await expect(stage(page)).toHaveAttribute("data-status", "ended");
   expect(await progressPercent(page)).toBe(100);
   await expect(page.getByRole("region", { name: "Well read" })).toBeVisible();
+});
+
+test("seek: drag the scrubber, keys on the scrubber, and ←/→ on the page", async ({ page }) => {
+  await openReader(page);
+
+  // Dragging to the middle of the bar jumps there and cancels the countdown.
+  const box = (await scrubber(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  expect(await progressPercent(page)).toBeGreaterThanOrEqual(48);
+  expect(await progressPercent(page)).toBeLessThanOrEqual(52);
+  await expect(stage(page)).toHaveAttribute("data-status", "paused");
+  await expect(page.getByTestId("countdown")).toHaveCount(0);
+
+  // Keyboard on the slider
+  await scrubber(page).focus();
+  await page.keyboard.press("Home");
+  expect(await progressPercent(page)).toBe(0);
+  await page.keyboard.press("ArrowRight");
+  expect(await progressPercent(page)).toBe(5);
+
+  // ←/→ anywhere else on the page
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  expect(await progressPercent(page)).toBe(15);
+  await page.keyboard.press("ArrowLeft");
+  expect(await progressPercent(page)).toBe(10);
+
+  // Seeking while playing keeps playing
+  await playButton(page).click();
+  await expect(stage(page)).toHaveAttribute("data-status", "playing");
+  await scrubber(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(stage(page)).toHaveAttribute("data-status", "playing");
+});
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("skips the countdown: the reader waits, idle, for Play", async ({ page }) => {
+    await openReader(page);
+    await expect(stage(page)).toHaveAttribute("data-status", "idle");
+    await expect(page.getByTestId("countdown")).toHaveCount(0);
+    await page.clock.runFor(5000);
+    expect(await progressPercent(page)).toBe(0); // nothing moved on its own
+
+    await playButton(page).click();
+    await expect(stage(page)).toHaveAttribute("data-status", "playing");
+    await page.clock.runFor(2000);
+    expect(await progressPercent(page)).toBeGreaterThan(0);
+
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("r");
+    await expect(stage(page)).toHaveAttribute("data-status", "idle");
+    expect(await progressPercent(page)).toBe(0);
+  });
 });
 
 test("keyboard: Space toggles, R restarts, Escape goes home", async ({ page }) => {
@@ -71,11 +116,11 @@ test("keyboard: Space toggles, R restarts, Escape goes home", async ({ page }) =
   await page.clock.runFor(COUNTDOWN_MS);
   await expect(stage(page)).toHaveAttribute("data-status", "playing");
 
-  await blurFocus(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Space");
-  await expect(playButton(page)).toHaveText("Play");
+  await expect(stage(page)).toHaveAttribute("data-status", "paused");
   await page.keyboard.press("Space");
-  await expect(playButton(page)).toHaveText("Pause");
+  await expect(stage(page)).toHaveAttribute("data-status", "playing");
 
   await page.keyboard.press("r");
   await expect(page.getByTestId("countdown")).toHaveText("3");
@@ -89,25 +134,77 @@ test("speed: Fast reads quicker than Slow and is remembered", async ({ page }) =
   await expect(page.getByRole("button", { name: "Normal" })).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "Slow" }).click();
-  await page.getByRole("button", { name: "Restart" }).click();
+  await page.getByRole("button", { name: "Restart (R)" }).click();
   await page.clock.runFor(COUNTDOWN_MS + 10_000);
   const slow = await progressPercent(page);
 
   await page.getByRole("button", { name: "Fast" }).click();
-  await page.getByRole("button", { name: "Restart" }).click();
+  await page.getByRole("button", { name: "Restart (R)" }).click();
   await page.clock.runFor(COUNTDOWN_MS + 10_000);
   const fast = await progressPercent(page);
 
   expect(fast / slow).toBeCloseTo(170 / 110, 1);
   expect(await page.evaluate(() => localStorage.getItem("wpm"))).toBe("170");
-
   await page.reload();
+  await waitForReader(page);
   await expect(page.getByRole("button", { name: "Fast" })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("text size: larger and smaller, and remembered", async ({ page }) => {
+  await openReader(page);
+  const title = page.getByRole("heading", { name: "A day longer than a year" });
+  const size = async () => parseFloat(await title.evaluate((el) => getComputedStyle(el).fontSize));
+
+  const before = await size();
+  await page.getByRole("button", { name: "Larger text" }).click();
+  expect(await size()).toBeGreaterThan(before);
+  await page.getByRole("button", { name: "Larger text" }).click();
+  await expect(page.getByRole("button", { name: "Larger text" })).toBeDisabled(); // largest size
+  expect(await page.evaluate(() => localStorage.getItem("textScale"))).toBe("1.3");
+
+  await page.reload();
+  await waitForReader(page);
+  expect(await size()).toBeGreaterThan(before);
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Smaller text" }).click();
+  await expect(page.getByRole("button", { name: "Smaller text" })).toBeDisabled();
+  expect(await size()).toBeLessThan(before);
+});
+
+test("Previous goes back through the passages read in this tab", async ({ page }) => {
+  await openReader(page);
+  await expect(stage(page).getByRole("button", { name: "Previous passage" })).toBeDisabled();
+
+  await stage(page).getByRole("button", { name: "Next passage" }).click();
+  await expect(page).not.toHaveURL(PASSAGE);
+  const second = new URL(page.url()).pathname;
+  await waitForReader(page);
+
+  await expect(stage(page).getByRole("button", { name: "Previous passage" })).toBeEnabled();
+  await stage(page).getByRole("button", { name: "Previous passage" }).click();
+  await expect(page).toHaveURL(PASSAGE);
+
+  // Next after Previous goes forward to the same passage, not a new one
+  await stage(page).getByRole("button", { name: "Next passage" }).click();
+  await expect(page).toHaveURL(second);
+});
+
+test("theme: the toggle switches to dark everywhere and remembers it", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await openReader(page);
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+
+  await stage(page).getByRole("button", { name: "Theme" }).click();
+  await page.clock.runFor(100); // the menu opens on a frame (frozen clock)
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  expect(await page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
+
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveClass(/dark/);
+});
+
 test("unknown passage shows the not-found page and is not indexed", async ({ page }) => {
-  // With Cache Components the 404 is streamed, so the HTTP status is 200.
-  // Next.js marks the page noindex instead (see src/app/read/[passageId]/page.tsx).
+  // With Cache Components the 404 is streamed, so the HTTP status is 200 (ADR-5).
   await page.goto("/read/not-a-real-passage");
   await expect(page.getByText("This page could not be found.")).toBeVisible();
   await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
