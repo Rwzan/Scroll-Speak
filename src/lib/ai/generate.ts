@@ -50,7 +50,9 @@ export async function generatePassage(
     } catch (error) {
       lastError = "generation_failed";
       problems = [];
-      console.warn(`[generate] attempt ${attempt} failed:`, error instanceof Error ? error.name : error);
+      // Name, HTTP status and message (e.g. 503 "high demand", 400 bad key). Never the prompt or the key.
+      const e = error as { name?: string; statusCode?: number; message?: string };
+      console.warn(`[generate] attempt ${attempt} failed: ${e?.name} ${e?.statusCode ?? ""} ${String(e?.message).slice(0, 200)}`);
     }
   }
   return { ok: false, error: lastError, attempts: ATTEMPTS };
