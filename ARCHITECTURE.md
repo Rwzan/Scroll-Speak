@@ -2,7 +2,7 @@
 
 This document is the plan, and now the record, of the move from one static `index.html` to a full-stack, AI-powered Next.js app.
 
-**Status:** Phases 0–4.5 are built (curated library, reader, speech, home, progress, word list, redesign). Phase 5 onward (AI generation, accounts) is planned. Deliberate deviations from the original plan are recorded as ADRs in §8.
+**Status:** Phases 0–5 are built (curated library, reader, speech, home, progress, word list, redesign, and the AI generation API). Phase 6 onward (generation UI, accounts) is planned. Deliberate deviations from the original plan are recorded as ADRs in §8.
 
 **Target stack:** Next.js (App Router) · TypeScript (strict) · Tailwind CSS · shadcn/ui · Vercel AI SDK (`ai`) · Google Gemini (`gemini-3.8-flash`) via `@ai-sdk/google` · Zod · Auth.js (optional sign-in) · Postgres + Drizzle ORM · Upstash Redis (quota) · Vitest + Playwright.
 
@@ -70,8 +70,8 @@ scroll-speak/
 │   │   └── api/
 │   │       ├── auth/[...nextauth]/route.ts # Auth.js handlers                                              [Phase 7]
 │   │       └── passages/
-│   │           ├── generate/route.ts # POST: AI passage generation (§2)                                   [Phase 5]
-│   │           └── quota/route.ts    # GET: passages left today                                          [Phase 5]
+│   │           ├── generate/route.ts # POST: AI passage generation (§2); thin, wires lib/api/passages.ts
+│   │           └── quota/route.ts    # GET: passages left today
 │   │
 │   ├── components/
 │   │   ├── ui/                      # shadcn/ui (Base UI flavour, ADR-2): button, dialog, dropdown-menu,
@@ -130,7 +130,13 @@ scroll-speak/
 │   │   ├── speech/
 │   │   │   ├── matchWords.ts        # matchWords (legacy markSaid) + SpokenWordTracker (ADR-10)
 │   │   │   └── missedWords.ts       # Words "Check me" didn't hear, for the end screen
-│   │   ├── ai/                      # model.ts, prompts.ts, validatePassage.ts                            [Phase 5]
+│   │   ├── ai/
+│   │   │   ├── model.ts             # Gemini (GEMINI_MODEL, default gemini-3.8-flash), or null without a key
+│   │   │   ├── prompts.ts           # SYSTEM_PROMPT, buildPrompt (few-shot from the topic, retry feedback)
+│   │   │   ├── generate.ts          # generatePassage: two attempts, validate, add id/source/topicId
+│   │   │   ├── validatePassage.ts   # The §2.5 checks, as messages the retry prompt can quote
+│   │   │   └── lengths.ts           # short / standard / long targets (not server-only: the form uses them)
+│   │   ├── api/passages.ts          # createGenerateHandler / createQuotaHandler (injectable model + quota)
 │   │   ├── local-store.ts           # Typed localStorage store + useSyncExternalStore hook
 │   │   ├── progress.ts              # History schema; continue reading, topic progress, week, streak (pure)
 │   │   ├── words.ts                 # Word list schema; save, remove, Leitner review schedule (pure)
@@ -138,7 +144,7 @@ scroll-speak/
 │   │   ├── trail.ts                 # Previous / Next trail (pure, ADR-8)
 │   │   ├── picker.ts                # pickPassage (no repeats until all read), poolFor, selectionFor
 │   │   ├── reading-session.ts       # Tab session (sessionStorage): selection, seen, trail, resume (ADR-7)
-│   │   └── quota.ts                 # Daily limit: browser cookie, account and IP keys                    [Phase 5]
+│   │   └── quota.ts                 # Daily limit: visitor cookie + IP keys, reserve/refund, Upstash or memory
 │   │
 │   ├── db/
 │   │   ├── schema.ts                # Drizzle tables (§4.3)
@@ -236,6 +242,8 @@ export const GenerateRequest = z.object({
 For curated passages, `legacy-adapter.ts` maps `{h, p, v}` to `{ title: h, paragraphs: [p], vocabulary: v.map(...) }`, with a slug `id` from the title and a `subtopicId`. The curated passages have no `subject`, `partOfSpeech` or comprehension question yet, so those fields are optional in `Passage`. `GeneratedPassage` (the model's output schema) makes them required. Questions for the curated set are written or drafted and reviewed in Phase 6.
 
 ### 2.3 Route handler (outline)
+
+> Outline from planning. The implementation (Phase 5) follows it with three differences, recorded in ADR-19 to ADR-21: AI SDK v7's `generateText({ output: Output.object(...) })`, the handler built by a factory in `lib/api/passages.ts` so tests can pass a mock model and quota, and a retry prompt that lists what was wrong. It also answers **503 `not_configured`** when no API key is set, before touching the quota.
 
 ```ts
 // src/app/api/passages/generate/route.ts
@@ -573,6 +581,7 @@ Each phase ends with something that can be checked on its own. Don't start the n
 - `lib/ai/*`, the route handler, `validatePassage`, `lib/quota.ts` (anonymous cookie, IP backstop, reserve and refund), and `GET /api/passages/quota`.
 - Tests use the AI SDK's mock language model (from `ai/test`), so CI never calls Gemini.
 - **Done when:** the API tests cover 200, 400, 429, 502 and the retry path. Quota tests check that the 11th request on the same day gets 429, a failed generation does not use quota, a new day resets the count, and the IP backstop applies when cookies are cleared. A manual `curl` with a real key returns a passage that passes `Passage.parse`. Generate about 10 samples across topics and the three lengths, and read them next to the curated passages: do they feel like the same book? Spot-check the Arabic translations.
+- ✅ **Done (automated part).** `tests/api/generate.test.ts` runs the real handlers with `MockLanguageModelV4` and an in-memory store with a controllable clock: 200 (with server-owned fields and quota headers), every 400 case (none reach the model or the quota), 503 without a key, the three retry paths (failed checks, a thrown error, output that doesn't match the schema), 502 with the refund, the 11th request, midnight in `QUOTA_TZ`, the IP backstop and a forged cookie. `tests/unit/validate-passage.test.ts` covers the checks, the prompts and the timezone maths (including a DST change). The built server was checked with `curl` (quota, 400, 503). **Still manual:** with `GOOGLE_GENERATIVE_AI_API_KEY` in `.env.local`, run `npm run build && npm run start`, then `npm run sample:passages`. It requests 10 passages across topics and lengths, checks each with `Passage.parse`, and writes them to `samples/` to read next to the curated ones.
 
 ### Phase 6: Generation UI and comprehension check
 - `/generate` with `GenerateForm` (topic, optional cultural angle and region, length; no level picker), the "N of 10 left today" counter, the card shown when the limit is reached, loading and error states, and the "AI-generated" label. Add `ComprehensionCheck` to the end screen for all passages. Write or draft and review questions for the curated set.
@@ -665,4 +674,8 @@ Deliberate deviations from the original plan, and decisions the plan didn't cove
 | **ADR-16** | **No `tailwind.config.ts`.** | Tailwind 4 is configured in CSS (`globals.css`). |
 | **ADR-18** | **`<html data-hydrated>`** is set once React hydrates (`HydrationMarker`), and tests use `gotoReady` / `stepUntilUrl`. | A click before hydration is lost, and client navigations under a frozen clock only finish when the clock steps. Both caused intermittent end-to-end failures. |
 | **ADR-17** | **"My words" and the review schedule are new** (not in the original plan). | Requested in the redesign: missed words become practice, and saved words come back for review. |
+| **ADR-19** | **AI SDK v7: `generateText` with `Output.object({ schema: GeneratedPassage })`**, a 13 s timeout per attempt, and Gemini's `thinkingLevel: "low"`. | `generateObject` (the plan's sketch) is the older API. Two attempts must fit the route's 30 s `maxDuration`. A short passage needs little reasoning, and low thinking keeps the wait short. |
+| **ADR-20** | **Handlers are built by factories** (`createGenerateHandler({ model, quota })`), and the route files only export the result. With no API key the route answers **503 `not_configured`** before the quota is touched. | Tests run the real handler with a mock model and an in-memory store and clock, without module mocks. Route files may only export handlers and config. A missing key is a server problem, not the visitor's, so it must not use their allowance. |
+| **ADR-21** | **The retry tells the model what was wrong** (the problems from `validatePassage`). The checks also reject a repeated vocabulary term and Arabic not written in Arabic script. Each attempt is one model call (`maxRetries: 1` covers only network errors). | A blind retry often repeats the same mistake. The two extra checks catch the failures most likely to reach a learner unnoticed. |
+| **ADR-22** | **Quota counters sit behind a `CounterStore` interface:** Upstash Redis when `UPSTASH_REDIS_REST_*` are set, otherwise in memory. A reservation increments every key, and if any is over its limit it is undone at once, so a refused request counts nothing. A malformed `ss_vid` cookie is replaced, never used as a key. | The same code runs in tests, development and production. Undoing a refused reservation keeps a visitor at the limit from pushing the IP counter up for everyone on their network. |
 
