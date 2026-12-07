@@ -50,6 +50,7 @@ export function BookIntro() {
     const front = frontRef.current;
     if (!visible || !intro || !book || !front) return;
     playedThisLoad = true;
+    intro.dataset.ready = ""; // listeners attached (tests wait for this)
     // Reduced motion: CSS already hides the intro (no flash); remove it, nothing to animate.
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       const id = window.setTimeout(() => setVisible(false));
