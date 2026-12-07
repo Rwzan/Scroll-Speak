@@ -309,7 +309,7 @@ import { google } from "@ai-sdk/google";               // reads GOOGLE_GENERATIV
 export const model = google(process.env.GEMINI_MODEL ?? "gemini-3.8-flash");
 ```
 
-The project uses **`gemini-3.8-flash`**. The ID can still be overridden with `GEMINI_MODEL`, so you can try another Gemini model without changing code.
+The project uses **`gemini-3.8-flash`**. The ID can still be overridden with `GEMINI_MODEL`, so you can try another Gemini model without changing code. When it is overloaded, rate limited or too slow, the same request falls back to **`gemini-3.5-flash-lite`** (`GEMINI_FALLBACK_MODEL`, ADR-23).
 
 ### 2.4 Prompt design (`src/lib/ai/prompts.ts`)
 
@@ -619,6 +619,7 @@ Each phase ends with something that can be checked on its own. Don't start the n
 | --- | --- | --- |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Server only | Read automatically by `@ai-sdk/google` |
 | `GEMINI_MODEL` | Server only | Model ID (default `gemini-3.8-flash`) |
+| `GEMINI_FALLBACK_MODEL` | Server only | Used when the primary is overloaded or too slow (default `gemini-3.5-flash-lite`; `none` turns it off) |
 | `UPSTASH_REDIS_REST_URL` / `_TOKEN` | Server only | Quota counters in production (Phase 5+) |
 | `DATABASE_URL` | Server only | Postgres connection (Phase 7+) |
 | `AUTH_SECRET` | Server only | Signs Auth.js sessions |
@@ -678,4 +679,5 @@ Deliberate deviations from the original plan, and decisions the plan didn't cove
 | **ADR-20** | **Handlers are built by factories** (`createGenerateHandler({ model, quota })`), and the route files only export the result. With no API key the route answers **503 `not_configured`** before the quota is touched. | Tests run the real handler with a mock model and an in-memory store and clock, without module mocks. Route files may only export handlers and config. A missing key is a server problem, not the visitor's, so it must not use their allowance. |
 | **ADR-21** | **The retry tells the model what was wrong** (the problems from `validatePassage`). The checks also reject a repeated vocabulary term and Arabic not written in Arabic script. Each attempt is one model call (`maxRetries: 1` covers only network errors). | A blind retry often repeats the same mistake. The two extra checks catch the failures most likely to reach a learner unnoticed. |
 | **ADR-22** | **Quota counters sit behind a `CounterStore` interface:** Upstash Redis when `UPSTASH_REDIS_REST_*` are set, otherwise in memory. A reservation increments every key, and if any is over its limit it is undone at once, so a refused request counts nothing. A malformed `ss_vid` cookie is replaced, never used as a key. | The same code runs in tests, development and production. Undoing a refused reservation keeps a visitor at the limit from pushing the IP counter up for everyone on their network. |
+| **ADR-23** | **A fallback model:** `gemini-3.5-flash-lite` is used when `gemini-3.8-flash` is unavailable (503 overloaded, 429 rate limited, 5xx, or a timeout). The same attempt switches at once (the primary is not retried), and the rest of the request stays on the fallback. A request error (such as a bad key) or a passage that fails the checks does not switch. All calls share a 26 s budget. | During the Phase 5 check the primary returned "high demand" for every request. The fallback keeps generation working, and the lighter model writes slightly plainer passages. The primary still serves whenever it can, for quality. |
 

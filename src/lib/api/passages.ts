@@ -2,7 +2,7 @@ import "server-only";
 import type { LanguageModel } from "ai";
 import { isTopicId } from "@/content";
 import { generatePassage } from "@/lib/ai/generate";
-import { defaultModel } from "@/lib/ai/model";
+import { defaultModels } from "@/lib/ai/model";
 import { defaultQuota, quotaHeaders, type Quota } from "@/lib/quota";
 import { GenerateRequest } from "@/lib/schemas/passage";
 
@@ -11,12 +11,13 @@ import { GenerateRequest } from "@/lib/schemas/passage";
  * pass a mock model and an in-memory quota. The route files use the defaults.
  */
 export type PassageApiDeps = {
-  model: () => LanguageModel | null;
+  /** Primary first, then the fallback (ADR-23). Empty without an API key. */
+  models: () => LanguageModel[];
   quota: () => Quota;
   newId?: () => string;
 };
 
-const defaults: PassageApiDeps = { model: defaultModel, quota: defaultQuota };
+const defaults: PassageApiDeps = { models: defaultModels, quota: defaultQuota };
 
 /** Largest request body accepted: the fields are capped far below this. */
 const MAX_BODY_BYTES = 4096;
@@ -33,8 +34,8 @@ export function createGenerateHandler(deps: PassageApiDeps = defaults) {
       return error(400, "invalid_request", { issues: [{ path: ["topicId"], message: "Unknown topic" }] });
     }
 
-    const model = deps.model();
-    if (!model) return error(503, "not_configured"); // no API key: nothing to count
+    const models = deps.models();
+    if (models.length === 0) return error(503, "not_configured"); // no API key: nothing to count
 
     const quota = deps.quota();
     const reservation = await quota.reserve(req);
@@ -42,7 +43,7 @@ export function createGenerateHandler(deps: PassageApiDeps = defaults) {
       return error(429, "daily_limit", { resetAt: reservation.resetAt.toISOString() }, quotaHeaders(reservation));
     }
 
-    const result = await generatePassage(input, model, { signal: req.signal, newId: deps.newId });
+    const result = await generatePassage(input, models, { signal: req.signal, newId: deps.newId });
     if (!result.ok) {
       const after = await quota.refund(reservation);
       return error(502, result.error, {}, quotaHeaders(after));
