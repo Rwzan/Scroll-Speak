@@ -17,6 +17,9 @@
   --paper: #f6eedb;
   --paper-edge: #e4d4b0;
   --ink-line: rgb(70 45 25 / 0.15);
+  /* Stacked paper: long thin streaks, stretched over the whole edge (hundreds of pages) */
+  --pages-across: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000' preserveAspectRatio='none'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0015 0.42' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.42  0 0 0 0 0.3  0 0 0 0 0.16  0 0 0 1.6 -0.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --pages-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000' preserveAspectRatio='none'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.42 0.0015' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.42  0 0 0 0 0.3  0 0 0 0 0.16  0 0 0 1.6 -0.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --orn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='112' viewBox='0 0 64 112'%3E%3Cg fill='none' stroke='%237a1f2b' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M32 0C12 18 12 38 32 56C52 74 52 94 32 112'/%3E%3Cpath d='M20 30c-9-1-12 7-7 10c4 2 7-2 4-5'/%3E%3Cpath d='M44 86c9 1 12-7 7-10c-4-2-7 2-4 5'/%3E%3C/g%3E%3Cg fill='%237a1f2b'%3E%3Cpath d='M27 9q9-9 18-3q-9 9-18 3z'/%3E%3Cpath d='M37 103q-9 9-18 3q9-9 18-3z'/%3E%3Cpath d='M20 44q-11-3-15 6q11 3 15-6z'/%3E%3Cpath d='M44 68q11 3 15-6q-11-3-15 6z'/%3E%3C/g%3E%3Cg transform='translate(32 56)'%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(0)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(60)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(120)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(180)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(240)'/%3E%3Cellipse rx='3.4' ry='7.5' cy='-7' fill='%237a1f2b' opacity='0.9' transform='rotate(300)'/%3E%3Ccircle r='3.6' fill='%23b8893b'/%3E%3C/g%3E%3Ccircle cx='10' cy='20' r='1.6' fill='%23b8893b'/%3E%3Ccircle cx='54' cy='92' r='1.6' fill='%23b8893b'/%3E%3C/svg%3E");
 
@@ -75,39 +78,48 @@
   position: absolute;
   left: 50%;
   top: 60%;
-  perspective: 1600px;
-  perspective-origin: 50% 15%;
+  perspective: 1250px;
+  perspective-origin: 50% 20%;
 }
 .book {
   --W: min(38vw, 320px);
   --H: calc(var(--W) * 1.38);
+  /* Paper thickness: the same proportion BookIntro uses (11% of the width) */
+  --T: calc(var(--W) * 0.11);
   position: absolute;
   width: var(--W);
   height: var(--H);
   margin-left: calc(var(--W) * -0.5);
   margin-top: calc(var(--H) * -0.5);
   transform-style: preserve-3d;
-  transform: translateY(-12vh) scale(9) rotateX(90deg) rotateZ(-8deg);
-  opacity: 0;
+  /* First frame (before any script): seen from the front, the camera right
+     against the pressed page edges, which fill the screen. --closeZ and
+     --closeY are set by BookIntro for the screen size; these defaults fit a
+     desktop window. */
+  transform: translate3d(0, var(--closeY, 17px), var(--closeZ, 980px)) scale(1) rotateX(90deg);
 }
 .p1 .book {
-  opacity: 1;
-  transition:
-    transform 1.9s cubic-bezier(0.22, 0.8, 0.2, 1),
-    opacity 0.6s ease;
-  transform: translateY(0) scale(1) rotateX(64deg) rotateZ(-4deg);
+  /* Pull back, still facing the edges */
+  transition: transform 2.4s cubic-bezier(0.55, 0, 0.2, 1);
+  transform: translate3d(0, 0, 0) scale(1.05) rotateX(88deg);
 }
 .p2 .book {
-  transition: transform 1.3s cubic-bezier(0.45, 0, 0.2, 1);
-  transform: translateY(0) scale(1) rotateX(38deg) rotateZ(0deg);
+  /* Tip the book over to show the cover */
+  transition: transform 1.4s cubic-bezier(0.45, 0, 0.25, 1);
+  transform: translate3d(0, 0, 0) scale(1) rotateX(38deg);
 }
 .p3 .book {
   transition: transform 1.5s cubic-bezier(0.45, 0, 0.2, 1);
-  transform: translateX(calc(var(--W) * 0.5)) translateY(2%) scale(1.02) rotateX(36deg);
+  transform: translate3d(calc(var(--W) * 0.5), 2%, 0) scale(1.02) rotateX(36deg);
+}
+.turning .book {
+  /* While the pages turn, the book comes toward the reader */
+  transition: transform 3.2s cubic-bezier(0.4, 0, 0.3, 1);
+  transform: translate3d(calc(var(--W) * 0.5), 4%, 60px) scale(1.1) rotateX(30deg);
 }
 .zoom .book {
   transition: transform 1.4s cubic-bezier(0.6, 0, 0.3, 1);
-  transform: translateX(calc(var(--W) * 0.5)) translateY(calc(var(--H) * -0.18)) scale(3.2) rotateX(0deg);
+  transform: translate3d(calc(var(--W) * 0.5), calc(var(--H) * -0.18), 0) scale(3.2) rotateX(0deg);
 }
 
 .layer {
@@ -116,18 +128,32 @@
   transform-style: preserve-3d;
 }
 
-/* Soft shadow on the table, under each half of the book */
+/* Shadows on the table. Light from the upper left: the soft shadow falls down and to the right. */
 .ground {
   position: absolute;
-  inset: -6% -10% -10% -4%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.4) 60%, transparent);
-  filter: blur(12px);
-  transform: translateZ(-6px);
+  inset: -2% -9% -11% 1%;
+  border-radius: 14%;
+  background: rgb(0 0 0 / 0.55);
+  filter: blur(22px);
+  transform: translateZ(-7px);
+}
+/* Contact shadow: dark and tight where the book touches the table */
+.contact {
+  position: absolute;
+  inset: 0.5% -1.5% -1.8% 0;
+  border-radius: 4px 10px 10px 4px;
+  background: rgb(0 0 0 / 0.7);
+  filter: blur(4px);
+  transform: translateZ(-6.5px);
 }
 .groundLeft {
-  left: -104%;
-  right: 96%;
+  left: -106%;
+  right: 92%;
+  opacity: var(--open, 0);
+}
+.contactLeft {
+  left: -100.5%;
+  right: 100%;
   opacity: var(--open, 0);
 }
 
@@ -146,11 +172,14 @@
   background-blend-mode: multiply, normal;
 }
 
-/* A board's edges (thickness ~4px) */
+/* A board's edges (thickness ~4px): leather wrapped round the board, lit on the rounded corner */
 .edgeRight,
 .edgeBottom {
   position: absolute;
-  background: linear-gradient(var(--leather-lo), #2e0910);
+  background:
+    var(--grain),
+    linear-gradient(var(--leather-hi), var(--leather) 35%, var(--leather-lo) 75%, #2e0910);
+  background-blend-mode: soft-light, normal;
 }
 .edgeRight {
   top: 0;
@@ -180,13 +209,15 @@
   transform-style: preserve-3d;
 }
 .blockLeft {
+  --t: 0px;
   left: auto;
   right: 100%;
+  visibility: hidden;
 }
 .pageFace {
   position: absolute;
   inset: 0;
-  transform: translateZ(var(--t, 20px));
+  transform: translateZ(var(--t, var(--T)));
   border-radius: 0 3px 3px 0;
   background:
     repeating-linear-gradient(transparent 0 13px, var(--ink-line) 13px 14px) 16% 13% / 70% 72% no-repeat,
@@ -204,7 +235,7 @@
 .castShadow {
   position: absolute;
   inset: 0;
-  transform: translateZ(calc(var(--t, 20px) + 0.5px));
+  transform: translateZ(calc(var(--t, var(--T)) + 0.5px));
   background: linear-gradient(90deg, rgb(40 22 10 / 0.55), rgb(40 22 10 / 0.18) 45%, transparent 85%);
   opacity: var(--cast, 0);
   pointer-events: none;
@@ -217,14 +248,14 @@
   position: absolute;
   top: 0;
   left: 100%;
-  width: var(--t, 20px);
+  width: var(--t, var(--T));
   height: 100%;
   transform-origin: left;
   transform: rotateY(-90deg);
   background:
-    repeating-linear-gradient(90deg, #efe2c4 0 1px, #d2bd93 1px 2px),
-    linear-gradient(#f3e8cf, #d9c7a1);
-  background-blend-mode: multiply;
+    linear-gradient(90deg, rgb(40 20 5 / 0.35), transparent 14%, transparent 86%, rgb(40 20 5 / 0.3)),
+    var(--pages-down) 0 0 / 100% 100%,
+    linear-gradient(#e6d6b3, #f4ead2 30%, #efe1c2 70%, #d8c49c);
   border-radius: 2px;
 }
 .blockLeft .foreEdge {
@@ -235,13 +266,13 @@
   position: absolute;
   left: 0;
   width: 100%;
-  height: var(--t, 20px);
+  height: var(--t, var(--T));
   transform-origin: top;
   transform: rotateX(90deg);
   background:
-    repeating-linear-gradient(#f1e5c9 0 1px, #cdb68c 1px 2px),
-    linear-gradient(90deg, #cdb68c, #f3e8cf 20%, #efe2c4 85%, #c8b085);
-  background-blend-mode: multiply;
+    linear-gradient(rgb(40 20 5 / 0.35), transparent 12%, transparent 88%, rgb(40 20 5 / 0.32)),
+    var(--pages-across) 0 0 / 100% 100%,
+    linear-gradient(90deg, #c9b186, #efe3c6 9%, #f5ecd6 50%, #ede0c1 92%, #c4ab80);
 }
 .tailEdge {
   top: 100%;
@@ -260,9 +291,42 @@
   transform-origin: left;
   transform: translateZ(-4px) rotateY(-90deg);
   border-radius: 6px;
+  /* Once the book lies open the spine is underneath it */
+  opacity: calc(1 - var(--open, 0) * 1.4);
   background:
     linear-gradient(transparent 12%, rgb(214 178 94 / 0.7) 12.4%, transparent 13.2%, transparent 86.8%, rgb(214 178 94 / 0.7) 87.6%, transparent 88%),
+    repeating-linear-gradient(transparent 0 22%, rgb(0 0 0 / 0.25) 22% 22.6%, rgb(255 220 180 / 0.12) 22.6% 23.4%, transparent 23.4% 25%),
+    var(--grain),
     linear-gradient(90deg, var(--leather-lo), var(--leather-hi) 45%, var(--leather-lo));
+  background-blend-mode: normal, normal, soft-light, normal;
+}
+/* The rounded end of the spine at the foot of the book (seen in the opening close-up) */
+.spineEnd {
+  position: absolute;
+  top: 100%;
+  left: -7px;
+  width: 9px;
+  height: calc(var(--T) + 9px);
+  transform-origin: top;
+  transform: translateZ(-4.5px) rotateX(90deg);
+  border-radius: 9px 0 0 9px / 50% 0 0 50%;
+  opacity: calc(1 - var(--open, 0) * 1.4);
+  background:
+    var(--grain),
+    linear-gradient(90deg, var(--leather-lo), var(--leather-hi) 60%, var(--leather));
+  background-blend-mode: soft-light, normal;
+}
+/* Headband: the little striped band where the pages meet the spine */
+.headband {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 5px;
+  height: var(--T);
+  transform-origin: top;
+  transform: translateZ(0.2px) rotateX(90deg);
+  background: repeating-linear-gradient(#7a1f2b 0 2px, #d6b25e 2px 3px);
+  border-radius: 2px 0 0 2px;
 }
 
 /* The front cover: a rigid board turned by BookIntro */
@@ -271,6 +335,7 @@
   inset: 0;
   transform-origin: left center;
   transform-style: preserve-3d;
+  transform: translateZ(var(--T));
 }
 .coverOutside,
 .coverInside {

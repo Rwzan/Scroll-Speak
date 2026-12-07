@@ -66,17 +66,17 @@ export function pagePose(p: number, strips = STRIPS, lead = CURL_LEAD): PagePose
 
 /** Timeline of the intro, in milliseconds from the start. */
 export const TIMELINE = {
-  drop: 0, // the book falls into place (CSS, 1.8 s)
-  tilt: 1900, // tilts towards the reader
-  open: 3000, // the cover opens and the book slides to centre
+  pullBack: 500, // a moment on the close-up of the page edges, then the camera pulls back (CSS, 2.4 s)
+  tilt: 3000, // the book tips over to show its cover
+  open: 4300, // the cover opens and the book slides to centre
   coverDuration: 1500,
-  firstPage: 3900,
-  pages: 8,
+  firstPage: 5200, // the pages turn, and the book comes toward the reader
+  pages: 7,
   pageEvery: 300,
   pageDuration: 1150,
-  quote: 4300,
+  quote: 4800,
   /** After the last page lands. */
-  zoomAfter: 1300,
+  zoomAfter: 900,
   finishAfterZoom: 650,
   fade: 1100,
 } as const;
@@ -91,4 +91,19 @@ export function zoomAt(): number {
 
 export function finishAt(): number {
   return zoomAt() + TIMELINE.finishAfterZoom;
+}
+
+/** The intro's CSS perspective (px). */
+export const PERSPECTIVE = 1250;
+
+/**
+ * How far to bring the book toward the camera (px along z) so its page edges,
+ * `thickness` px tall, fill `fill` × the screen height in the opening shot.
+ * With perspective P, something at depth z looks P / (P − z) times bigger; the
+ * foot of the book sits half the book's height (`height / 2`) in front of its
+ * centre once it stands facing the camera.
+ */
+export function closeUpDepth(thickness: number, height: number, screenHeight: number, fill = 1.15): number {
+  const magnify = Math.max((screenHeight * fill) / Math.max(thickness, 1), 1);
+  return PERSPECTIVE * (1 - 1 / magnify) - height / 2;
 }

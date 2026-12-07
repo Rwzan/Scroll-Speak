@@ -7,6 +7,7 @@ import {
   faceShade,
   finishAt,
   lastPageLands,
+  closeUpDepth,
   lerp,
   pagePose,
   STRIPS,
@@ -73,8 +74,9 @@ function PageBlock({ side, setRef }: { side: "left" | "right"; setRef: (el: HTML
 }
 
 /**
- * The opening book: it falls into place, tilts, the cover swings open and
- * pages curl over one by one, then the camera zooms into the page.
+ * The opening book: it starts as a close-up of its pressed page edges filling
+ * the screen, the camera pulls back, the book tips over, the cover swings open
+ * and the pages curl over toward the reader, then the camera zooms into the page.
  * Skipped with the button, Enter or Escape. Not shown with reduced motion.
  * Geometry and timing: ./book-pose.ts.
  */
@@ -118,6 +120,9 @@ export function BookIntro() {
     const perPage = (thickness * 0.5) / PAGES; // half the block moves left over the turned pages
     book.style.setProperty("--spine", `${thickness + 8}px`);
     book.style.setProperty("--K", String(STRIPS));
+    // The opening close-up: the page edges fill this screen's height.
+    book.style.setProperty("--closeZ", `${closeUpDepth(thickness, book.offsetHeight, window.innerHeight).toFixed(1)}px`);
+    book.style.setProperty("--closeY", `${(thickness / 2).toFixed(1)}px`);
 
     const setThickness = (el: HTMLElement, t: number) => {
       el.style.setProperty("--t", `${t.toFixed(2)}px`);
@@ -182,10 +187,11 @@ export function BookIntro() {
     };
     finishRef.current = finish;
 
-    // Camera phases (CSS transitions)
-    frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => add("p1"))));
+    // Camera phases (CSS transitions). The close-up of the page edges is the CSS start state.
+    at(TIMELINE.pullBack, () => add("p1"));
     at(TIMELINE.tilt, () => add("p2"));
     at(TIMELINE.open, () => add("p3"));
+    at(TIMELINE.firstPage, () => add("turning"));
     at(TIMELINE.quote, () => add("q"));
     at(zoomAt(), () => add("zoom"));
     at(finishAt(), finish);
@@ -227,12 +233,16 @@ export function BookIntro() {
         <div ref={bookRef} className={styles.book}>
           <div className={styles.ground} />
           <div className={`${styles.ground} ${styles.groundLeft}`} />
+          <div className={styles.contact} />
+          <div className={`${styles.contact} ${styles.contactLeft}`} />
 
           <div className={`${styles.board} ${styles.backBoard}`}>
             <div className={styles.edgeRight} />
             <div className={styles.edgeBottom} />
           </div>
           <div className={styles.spine} />
+          <div className={styles.spineEnd} />
+          <div className={styles.headband} />
 
           <PageBlock side="right" setRef={(el) => void (rightRef.current = el)} />
           <PageBlock side="left" setRef={(el) => void (leftRef.current = el)} />

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { faceShade, finishAt, lastPageLands, pagePose, STRIPS, TIMELINE, zoomAt } from "@/components/intro/book-pose";
+import {
+  closeUpDepth,
+  faceShade,
+  finishAt,
+  lastPageLands,
+  pagePose,
+  PERSPECTIVE,
+  STRIPS,
+  TIMELINE,
+  zoomAt,
+} from "@/components/intro/book-pose";
 
 describe("pagePose: a turning page curls instead of swinging stiffly", () => {
   it("lies flat on the right at the start and flat on the left at the end", () => {
@@ -64,5 +74,20 @@ describe("timeline", () => {
     expect(lastPageLands()).toBeLessThan(zoomAt());
     expect(zoomAt()).toBeLessThan(finishAt());
     expect(finishAt() + TIMELINE.fade).toBeLessThan(11_000);
+  });
+});
+
+describe("closeUpDepth: the opening shot fills the screen with the page edges", () => {
+  const magnification = (z: number, height: number) => PERSPECTIVE / (PERSPECTIVE - (z + height / 2));
+
+  it("magnifies the edge to fill the screen height, on desktop and on a phone", () => {
+    for (const [thickness, height, screen] of [
+      [35, 442, 800],
+      [16, 204, 844],
+    ]) {
+      const z = closeUpDepth(thickness, height, screen);
+      expect(thickness * magnification(z, height)).toBeCloseTo(screen * 1.15, 0);
+      expect(z + height / 2).toBeLessThan(PERSPECTIVE); // stays in front of the camera
+    }
   });
 });
