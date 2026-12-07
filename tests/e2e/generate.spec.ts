@@ -82,7 +82,8 @@ test("generate → read → answer the question → see the explanation; it all 
   const requests = await mockApi(page);
   await openGenerate(page, "/generate?topic=nature");
 
-  await expect(page.getByText(/7\s+of 10 new passages left today/)).toBeVisible();
+  // The counter fills in when /quota answers (the clock is frozen, so step it)
+  await stepUntilVisible(page, page.getByText(/7\s+of 10 new passages left today/));
   await expect(page.getByRole("radio", { name: "Nature" })).toBeChecked(); // from ?topic=
   await page.getByLabel(/Cultural angle/).fill("Cherry blossoms in Japan");
   await page.getByRole("radio", { name: /Short/ }).check({ force: true });
@@ -145,7 +146,7 @@ test("a failed generation offers a curated passage instead", async ({ page }) =>
   const alert = page.getByRole("alert").filter({ hasText: "couldn’t finish" });
   await stepUntilVisible(page, alert);
   await expect(alert).toContainText("didn’t count against your passages");
-  await expect(page.getByText(/7\s+of 10 new passages left today/)).toBeVisible(); // refunded
+  await stepUntilVisible(page, page.getByText(/7\s+of 10 new passages left today/)); // refunded
 
   await alert.getByRole("button", { name: "Read a curated passage instead" }).click();
   await stepUntilUrl(page, /\/read\/[a-z0-9-]+$/);
@@ -159,7 +160,7 @@ test("a failed generation offers a curated passage instead", async ({ page }) =>
 test("with no passages left today, the limit card replaces the form", async ({ page }) => {
   await mockApi(page, { remaining: 0 });
   await openGenerate(page, "/generate?topic=history");
-  await expect(page.getByRole("heading", { name: "Come back tomorrow, or read a curated passage" })).toBeVisible();
+  await stepUntilVisible(page, page.getByRole("heading", { name: "Come back tomorrow, or read a curated passage" }));
   await expect(page.getByRole("button", { name: "Write my passage" })).toHaveCount(0);
   await page.getByRole("button", { name: "Read a curated passage" }).click();
   await stepUntilUrl(page, /\/read\/[a-z0-9-]+$/);

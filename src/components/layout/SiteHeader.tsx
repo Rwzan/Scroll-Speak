@@ -1,6 +1,6 @@
 "use client";
 
-import { FlameIcon } from "lucide-react";
+import { BookMarkedIcon, FeatherIcon, FlameIcon, LibraryIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
@@ -33,11 +33,27 @@ function Rosette({ className }: { className?: string }) {
 }
 
 const NAV = [
-  { href: "/", label: "Library" },
-  { href: "/generate", label: "Write" },
-  { href: "/words", label: "My words" },
+  { href: "/", label: "Library", Icon: LibraryIcon },
+  { href: "/generate", label: "Write", Icon: FeatherIcon },
+  { href: "/words", label: "My words", Icon: BookMarkedIcon },
 ] as const;
 
+function DueBadge({ due, className }: { due: number; className?: string }) {
+  if (due <= 0) return null;
+  return (
+    <Badge className={cn("h-5 min-w-5 rounded-full bg-primary px-1.5 font-sans text-xs tracking-normal text-primary-foreground", className)}>
+      <span className="sr-only">, </span>
+      {due}
+      <span className="sr-only"> due</span>
+    </Badge>
+  );
+}
+
+/**
+ * The header on every non-reader page. On phones the links move to a tab bar
+ * at the bottom (thumb reach, and three links plus the streak and theme don't
+ * fit in one row on a 360px screen); from sm up they sit in the header.
+ */
 export function SiteHeader() {
   const pathname = usePathname();
   const history = useHistory();
@@ -47,53 +63,79 @@ export function SiteHeader() {
   const due = minute ? dueWords(words, new Date((minute + 1) * 60_000)).length : 0;
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-page/95 backdrop-blur supports-backdrop-filter:bg-page/80">
-      <div className="mx-auto flex h-[68px] max-w-[1200px] items-center gap-4 px-4 sm:gap-7 sm:px-8">
-        <Link href="/" className="flex items-center gap-2.5" aria-label="Scroll & Speak, home">
-          <Rosette className="size-8" />
-          <span className="font-heading text-[21px] font-bold tracking-wide text-primary max-sm:hidden">Scroll &amp; Speak</span>
-        </Link>
+    <>
+      <header className="sticky top-0 z-20 border-b border-border bg-page/95 backdrop-blur supports-backdrop-filter:bg-page/80">
+        <div className="mx-auto flex h-[60px] max-w-[1200px] items-center gap-3 px-4 sm:h-[68px] sm:gap-7 sm:px-8">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="Scroll & Speak, home">
+            <Rosette className="size-8" />
+            <span className="font-heading text-[17px] font-bold tracking-wide whitespace-nowrap text-primary min-[380px]:text-[19px] sm:text-[21px]">Scroll &amp; Speak</span>
+          </Link>
 
-        <nav aria-label="Main" className="flex gap-1 font-heading text-[13px] font-semibold tracking-[0.08em] sm:gap-4">
-          {NAV.map(({ href, label }) => {
+          <nav aria-label="Main" className="flex gap-4 font-heading text-[13px] font-semibold tracking-[0.08em] max-sm:hidden">
+            {NAV.map(({ href, label }) => {
+              const active = pathname === href;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-2 border-b-2 border-transparent px-1.5 py-2 whitespace-nowrap text-muted-foreground uppercase hover:text-foreground",
+                    active && "border-gold text-primary hover:text-primary",
+                  )}
+                >
+                  {label}
+                  {href === "/words" && <DueBadge due={due} />}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <p
+              className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-base sm:gap-2 sm:px-3.5"
+              aria-label={days > 0 ? `${days}-day reading streak` : "No reading streak yet"}
+            >
+              <FlameIcon className={cn("size-[18px]", days > 0 ? "fill-gold/30 text-gold" : "text-muted-foreground")} aria-hidden="true" />
+              <span aria-hidden="true">
+                <b className="font-semibold">{days}</b>
+                <span className="max-sm:hidden">-day streak</span>
+              </span>
+            </p>
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+
+      {/* Phones: a tab bar at the bottom, outside the header (its backdrop blur would trap position: fixed). */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-page/85 sm:hidden"
+      >
+        <ul className="mx-auto grid h-16 max-w-md grid-cols-3">
+          {NAV.map(({ href, label, Icon }) => {
             const active = pathname === href;
             return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-2 border-b-2 border-transparent px-1.5 py-2 text-muted-foreground uppercase hover:text-foreground",
-                  active && "border-gold text-primary hover:text-primary",
-                )}
-              >
-                {label}
-                {href === "/words" && due > 0 && (
-                  <Badge className="h-5 min-w-5 rounded-full bg-primary px-1.5 font-sans text-xs tracking-normal text-primary-foreground">
-                    <span className="sr-only">, </span>
-                    {due}
-                    <span className="sr-only"> due</span>
-                  </Badge>
-                )}
-              </Link>
+              <li key={href}>
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative flex h-full flex-col items-center justify-center gap-1 font-heading text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase",
+                    active && "text-primary before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:rounded-full before:bg-gold",
+                  )}
+                >
+                  <span className="relative">
+                    <Icon className="size-[22px]" aria-hidden="true" />
+                    {href === "/words" && <DueBadge due={due} className="absolute -top-2 -right-3.5" />}
+                  </span>
+                  {label}
+                </Link>
+              </li>
             );
           })}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-2.5">
-          <p
-            className="flex h-10 items-center gap-2 rounded-full border border-border bg-card px-3.5 text-base"
-            aria-label={days > 0 ? `${days}-day reading streak` : "No reading streak yet"}
-          >
-            <FlameIcon className={cn("size-[18px]", days > 0 ? "fill-gold/30 text-gold" : "text-muted-foreground")} aria-hidden="true" />
-            <span aria-hidden="true">
-              <b className="font-semibold">{days}</b>
-              <span className="max-sm:hidden">-day streak</span>
-            </span>
-          </p>
-          <ThemeToggle />
-        </div>
-      </div>
-    </header>
+        </ul>
+      </nav>
+    </>
   );
 }
