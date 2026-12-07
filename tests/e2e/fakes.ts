@@ -143,3 +143,25 @@ export async function waitForReader(page: Page) {
 export async function progressPercent(page: Page): Promise<number> {
   return Number(await page.getByRole("slider", { name: "Reading progress" }).getAttribute("aria-valuenow"));
 }
+
+/**
+ * Waits for a client navigation to land while the clock is frozen: Next.js and
+ * React finish navigations (and reveal streamed content) on timers, so this
+ * steps the clock a frame at a time, with short real pauses for the network,
+ * until the URL matches (up to 15 s of real time).
+ */
+export async function stepUntilUrl(page: Page, url: string | RegExp) {
+  const matches = () => (typeof url === "string" ? new URL(page.url()).pathname === url : url.test(page.url()));
+  const deadline = Date.now() + 15_000;
+  while (!matches() && Date.now() < deadline) {
+    await page.clock.runFor(16);
+    await page.waitForTimeout(25);
+  }
+  await expect(page).toHaveURL(url);
+}
+
+/** Goes to `path` and waits until React has hydrated (click handlers attached). */
+export async function gotoReady(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
+}

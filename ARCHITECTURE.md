@@ -83,8 +83,9 @@ scroll-speak/
 │   │   │   ├── BookFrame.tsx        # Ornament columns + SiteHeader around non-reader pages
 │   │   │   └── SiteHeader.tsx       # Logo, Library / My words (due count), streak, theme toggle
 │   │   ├── intro/
-│   │   │   ├── BookIntro.tsx        # Opening-book animation (full page loads only; none with reduced motion)
-│   │   │   └── intro.module.css     # The one CSS module: 3D choreography (ADR-4)
+│   │   │   ├── BookIntro.tsx        # Opening book: cover, curling pages, light, camera (full page loads only)
+│   │   │   ├── book-pose.ts         # Pure page-curl geometry, shading and timeline (unit-tested)
+│   │   │   └── intro.module.css     # The one CSS module: the 3D book (ADR-4)
 │   │   ├── home/
 │   │   │   ├── Library.tsx          # Composes the home: cards, library heading, grid, sheet
 │   │   │   ├── ContinueCard.tsx     # "Continue reading" (resume at the saved place) or a welcome card
@@ -649,7 +650,7 @@ Deliberate deviations from the original plan, and decisions the plan didn't cove
 | **ADR-1** | **Upgrade, not port.** Phases 2–4 were built to match the legacy app; Phase 4.5 redesigned them as an upgrade (direction A). | The goal is a better product. The legacy app supplies content, intent and identity, not the target. |
 | **ADR-2** | **shadcn/ui in its Base UI flavour** (`base-nova`), not Radix. | It is what `shadcn init` installs for this project. The APIs differ (`render` prop instead of `asChild`, array values in toggle groups), so components follow Base UI's API. |
 | **ADR-3** | **The teleprompter loop is a framework-free class** (`TeleprompterEngine`), not code inside the hook. | It writes to the DOM every frame. As a class it is isolated from React's render rules, easy to read next to the legacy functions, and the hook stays small. |
-| **ADR-4** | **The intro keeps one CSS module.** Everything else uses Tailwind. | The opening book is a 3D choreography (perspective, preserve-3d, phased transitions on many leaves). As utility classes it would be unreadable; it's self-contained and never themed. |
+| **ADR-4** | **The intro keeps one CSS module.** Everything else uses Tailwind. | The opening book is a 3D model: covers with board thickness, page blocks with stacked edges, a rounded spine, and pages that curl (each turning page is 14 hinged strips whose outer edge leads, shaded by angle, from `book-pose.ts`). As utility classes it would be unreadable; it's self-contained and never themed. It opens on a front-view close-up of the pressed page edges filling the screen (the camera placed by `closeUpDepth` for the screen height, already the CSS start state so it is the first frame), then pulls back, tips the book over, opens it and turns the pages toward the reader. Camera moves are CSS transitions; the cover, pages and cast shadows run in one `requestAnimationFrame` timeline. |
 | **ADR-5** | **The reader route reads `params` inside `<Suspense>`**; an unknown passage returns the 404 page with HTTP 200 and `noindex`. | Required by this Next.js version's instant-navigation check (one shared App Shell for all passage links). With Cache Components the response is streamed, so the status code is fixed before the 404 is known. Curated passages are still prerendered in full. |
 | **ADR-6** | **Pages stay alive after navigation (`<Activity>`)**: reader state is reset, and the reading place saved, in `useLayoutEffect` clean-ups; IDs use `useId`. | Next.js with Cache Components hides visited pages instead of unmounting them. Without the resets, Back showed a stale end screen. Layout clean-ups run before the engine's own clean-up, which matters for saving the place. |
 | **ADR-7** | **Tab session in `sessionStorage`** (selection, seen passages, trail, resume request); **history and words in `localStorage`** through `lib/history` until Phase 7. | The session belongs to one tab; history and words outlive it. One module hides the storage so Phase 7 can add the server without changing components. |
@@ -662,5 +663,6 @@ Deliberate deviations from the original plan, and decisions the plan didn't cove
 | **ADR-14** | **`Passage` keeps `subject`, `partOfSpeech` and `comprehensionQuestion` optional**; `GeneratedPassage` requires them. | The curated library doesn't have them yet (questions arrive in Phase 6); AI output must. |
 | **ADR-15** | **Topic icons are JSX** (`content/topic-icons.tsx`), not files in `public/icons/`. | A separate SVG file can't use `currentColor`, which the topic colours rely on. |
 | **ADR-16** | **No `tailwind.config.ts`.** | Tailwind 4 is configured in CSS (`globals.css`). |
+| **ADR-18** | **`<html data-hydrated>`** is set once React hydrates (`HydrationMarker`), and tests use `gotoReady` / `stepUntilUrl`. | A click before hydration is lost, and client navigations under a frozen clock only finish when the clock steps. Both caused intermittent end-to-end failures. |
 | **ADR-17** | **"My words" and the review schedule are new** (not in the original plan). | Requested in the redesign: missed words become practice, and saved words come back for review. |
 

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gotoReady } from "./fakes";
 
 /** My words: the saved list and the flashcard review. */
 
@@ -44,7 +45,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("lists saved words and the number due, also in the header", async ({ page }) => {
-  await page.goto("/words");
+  await gotoReady(page, "/words");
   await expect(page.getByRole("heading", { name: "My words", level: 1 })).toBeVisible();
   await expect(page.getByText("3 words · 2 ready to review")).toBeVisible();
   await expect(page.getByRole("link", { name: /My words.*2.*due/ })).toBeVisible();
@@ -53,7 +54,7 @@ test("lists saved words and the number due, also in the header", async ({ page }
 });
 
 test("review: reveal, answer, and the schedule moves", async ({ page }) => {
-  await page.goto("/words");
+  await gotoReady(page, "/words");
   await page.getByRole("button", { name: "Review 2" }).click();
 
   // Oldest due first
@@ -81,7 +82,7 @@ test("review: reveal, answer, and the schedule moves", async ({ page }) => {
 });
 
 test("removing a word", async ({ page }) => {
-  await page.goto("/words");
+  await gotoReady(page, "/words");
   await page.getByRole("button", { name: "Remove trap" }).click();
   await expect(page.getByText("2 words · 2 ready to review")).toBeVisible();
   await expect(page.getByText("يحبس")).toHaveCount(0);
