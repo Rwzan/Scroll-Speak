@@ -34,6 +34,7 @@ function Rosette({ className }: { className?: string }) {
 
 const NAV = [
   { href: "/", label: "Library" },
+  { href: "/generate", label: "Write" },
   { href: "/words", label: "My words" },
 ] as const;
 

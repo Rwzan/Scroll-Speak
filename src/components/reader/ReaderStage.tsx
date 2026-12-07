@@ -16,7 +16,7 @@ import { useReadingSpeed, useTextScale } from "@/hooks/useReadingSpeed";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
 import { useTeleprompter } from "@/hooks/useTeleprompter";
-import { addWord, deleteWord, saveCompletion, saveProgress, useWordList } from "@/lib/history";
+import { addWord, deleteWord, saveCompletion, saveProgress, saveQuizAnswer, useWordList } from "@/lib/history";
 import { selectionFor } from "@/lib/picker";
 import { choosePassage, clearResume, getSelection, openPassage, peekResume, previousFor } from "@/lib/reading-session";
 import type { Passage, VocabEntry } from "@/lib/schemas/passage";
@@ -307,6 +307,9 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
       {end && (
         <EndScreen
           vocabulary={passage.vocabulary}
+          question={passage.comprehensionQuestion}
+          onAnswer={(correct) => saveQuizAnswer(passage.id, correct)}
+          writeAnotherHref={passage.source === "ai" ? `/generate?topic=${passage.topicId}` : undefined}
           checked={end.checked}
           saidCount={end.saidCount}
           wordCount={tokens.length}

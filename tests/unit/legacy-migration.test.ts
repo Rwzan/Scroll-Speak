@@ -6,7 +6,9 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { library, topics } from "@/content";
+import { topics } from "@/content";
+// The raw migrated data (content/index.ts adds the Phase 6 questions on top).
+import { library } from "@/content/library";
 import { adaptLegacy, extractLegacy, slugify } from "@/content/legacy-adapter";
 
 const html = readFileSync(new URL("../../legacy/index.html", import.meta.url), "utf8");

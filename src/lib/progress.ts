@@ -15,6 +15,8 @@ export const ReadingRecord = z.object({
   /** Words recognised by "Check me" (0 if not used). */
   saidCount: z.number().int().min(0),
   wordCount: z.number().int().min(0),
+  /** The comprehension question, if it was answered: right first time or not. */
+  quizCorrect: z.boolean().optional(),
 });
 
 export const InProgress = z.object({
@@ -62,6 +64,23 @@ export function recordCompletion(history: History, record: ReadingRecord): Histo
   // Finishing a passage clears its "continue reading".
   const inProgress = history.inProgress?.passageId === record.passageId ? null : history.inProgress;
   return { ...history, readings, inProgress };
+}
+
+/**
+ * Stores the first answer to the question on the latest reading of that
+ * passage. Later answers (after seeing the explanation) don't change the score.
+ */
+export function recordQuiz(history: History, passageId: string, correct: boolean): History {
+  const i = history.readings.findLastIndex((r) => r.passageId === passageId);
+  if (i < 0 || history.readings[i].quizCorrect !== undefined) return history;
+  const readings = history.readings.with(i, { ...history.readings[i], quizCorrect: correct });
+  return { ...history, readings };
+}
+
+/** Questions answered, and how many right first time. */
+export function quizScore(history: History): { answered: number; correct: number } {
+  const answered = history.readings.filter((r) => r.quizCorrect !== undefined);
+  return { answered: answered.length, correct: answered.filter((r) => r.quizCorrect).length };
 }
 
 export function recordProgress(history: History, passageId: string, progress: number, now: Date): History {

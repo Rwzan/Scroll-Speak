@@ -11,6 +11,7 @@ import { ContinueCard } from "./ContinueCard";
 import { SubtopicSheet } from "./SubtopicSheet";
 import { TopicGrid, type Topic } from "./TopicGrid";
 import { WeekCard } from "./WeekCard";
+import { WriteInvite } from "./WriteInvite";
 
 /** The home page's interactive part: continue reading, this week, and the topics. */
 export function Library() {
@@ -45,6 +46,7 @@ export function Library() {
       </div>
 
       <TopicGrid onOpen={setOpen} />
+      <WriteInvite />
       <SubtopicSheet topic={open} onClose={() => setOpen(null)} onChoose={read} />
     </>
   );
