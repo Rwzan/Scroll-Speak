@@ -1,24 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { prefersReducedMotion, useReducedMotion } from "@/hooks/useReducedMotion";
 import { TeleprompterEngine } from "@/lib/teleprompter/engine";
 import { COUNTDOWN_FROM, COUNTDOWN_STEP_MS, END_DELAY_MS } from "@/lib/teleprompter/timing";
 
-export type TeleprompterStatus = "countdown" | "playing" | "paused" | "ended";
+/**
+ * idle: waiting for Play (reduced motion, or after a restart with reduced motion)
+ * countdown: 3-2-1 before scrolling · playing · paused · ended
+ */
+export type TeleprompterStatus = "idle" | "countdown" | "playing" | "paused" | "ended";
 
 type Options = {
   wpm: number;
+  /** Start at this fraction of the passage (resume). */
+  startAt?: number;
   /** Escape key. */
   onExit?: () => void;
-  /** Called END_DELAY_MS after the last line is reached (the legacy end-screen delay). */
+  /** Called END_DELAY_MS after the last line is reached. */
   onEnded?: () => void;
   /** Called on every restart (button or R key), before the countdown starts again. */
   onRestart?: () => void;
-  /** Space plays/pauses unless this is false (the legacy app ignored Space on the end screen). */
-  spaceToggles?: boolean;
+  /** Keyboard shortcuts are active unless this is false (e.g. while the end screen is shown). */
+  keyboard?: boolean;
 };
 
-/** Countdown 3 → 2 → 1 → done, one step every COUNTDOWN_STEP_MS. Timer ids go into `timers`. */
+/** Seek step for ← / → (fraction of the passage). */
+const KEY_SEEK = 0.05;
+
 function scheduleCountdown(timers: number[], onStep: (n: number) => void, onDone: () => void) {
   let n = COUNTDOWN_FROM;
   const step = () => {
@@ -38,45 +47,59 @@ function clearTimers(timers: number[]) {
 }
 
 /**
- * Wires TeleprompterEngine into React. The engine animates the DOM directly;
- * React state changes only for status (countdown / playing / paused / ended)
- * and the countdown number. See ARCHITECTURE.md §3.3.
- *
- * Mount the component with `key={passage.id}` so a new passage starts fresh.
+ * Wires TeleprompterEngine into React (ARCHITECTURE.md §3.1, §3.3). The engine
+ * animates the DOM directly; React state changes only for the status and the
+ * countdown number. Mount with `key={passage.id}`.
  */
-export function useTeleprompter({ wpm, onExit, onEnded, onRestart, spaceToggles = true }: Options) {
+export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, keyboard = true }: Options) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<HTMLDivElement>(null);
-  const barRef = useRef<HTMLElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
+  const elapsedRef = useRef<HTMLSpanElement>(null);
+  const totalRef = useRef<HTMLSpanElement>(null);
   const engineRef = useRef<TeleprompterEngine | null>(null);
   const timersRef = useRef<number[]>([]);
 
-  const [status, setStatus] = useState<TeleprompterStatus>("countdown");
+  const reducedMotion = useReducedMotion();
+  // null = just mounted: "countdown", or "idle" with reduced motion (no countdown, wait for Play).
+  const [state, setState] = useState<TeleprompterStatus | null>(null);
+  const status: TeleprompterStatus = state ?? (reducedMotion ? "idle" : "countdown");
   const [count, setCount] = useState(COUNTDOWN_FROM);
 
-  // Latest onRestart for the stable restart() callback.
   const onRestartRef = useRef(onRestart);
   useEffect(() => {
     onRestartRef.current = onRestart;
   });
 
-  const initialWpm = useEffectEvent(() => wpm);
+  const initial = useEffectEvent(() => ({ wpm, startAt }));
   const handleEnd = useEffectEvent(() => {
-    setStatus("ended");
+    setState("ended");
     if (onEnded) timersRef.current.push(window.setTimeout(onEnded, END_DELAY_MS));
   });
 
-  // Create the engine once per mount, measure, and start the countdown.
+  const startCountdown = useCallback((engine: TeleprompterEngine) => {
+    scheduleCountdown(timersRef.current, setCount, () => {
+      engine.play();
+      setState("playing");
+    });
+  }, []);
+
+  // Create the engine once per mount (and again when Next.js shows a hidden page).
   useEffect(() => {
     const viewport = viewportRef.current;
     const text = textRef.current;
     const line = lineRef.current;
-    const bar = barRef.current;
-    if (!viewport || !text || !line || !bar) return;
+    const progress = progressRef.current;
+    if (!viewport || !text || !line || !progress) return;
 
     const timers = timersRef.current;
-    const engine = new TeleprompterEngine({ viewport, text, line, bar }, initialWpm(), () => handleEnd());
+    const { wpm, startAt } = initial();
+    const engine = new TeleprompterEngine(
+      { viewport, text, line, progress, elapsed: elapsedRef.current, total: totalRef.current },
+      wpm,
+      () => handleEnd(),
+    );
     engineRef.current = engine;
 
     const remeasure = () => {
@@ -84,16 +107,16 @@ export function useTeleprompter({ wpm, onExit, onEnded, onRestart, spaceToggles 
       engine.place();
     };
     remeasure();
+    if (startAt > 0) engine.seek(startAt);
 
+    // The viewport (window resize) and the text block (text-size change) both affect layout.
     const resize = new ResizeObserver(remeasure);
     resize.observe(viewport);
+    resize.observe(text);
     let alive = true;
     document.fonts?.ready.then(() => alive && remeasure());
 
-    scheduleCountdown(timers, setCount, () => {
-      engine.play();
-      setStatus("playing");
-    });
+    if (!prefersReducedMotion()) startCountdown(engine);
 
     return () => {
       alive = false;
@@ -102,75 +125,111 @@ export function useTeleprompter({ wpm, onExit, onEnded, onRestart, spaceToggles 
       engine.destroy();
       engineRef.current = null;
     };
-  }, []);
+  }, [startCountdown]);
 
-  // Next.js keeps visited pages alive in a hidden <Activity>: effects clean up
-  // but state survives. Reset it when the page is hidden, so coming back
-  // (browser Back) starts the passage fresh, as reopening it did in the legacy app.
+  // Next.js keeps visited pages alive in a hidden <Activity> (ADR-6): effects
+  // clean up but state survives. Reset on hide so a return starts fresh.
   useLayoutEffect(
     () => () => {
-      setStatus("countdown");
+      setState(null);
       setCount(COUNTDOWN_FROM);
     },
     [],
   );
 
-  // Speed changes keep the reader at the same place in the text.
   useEffect(() => {
     engineRef.current?.setWpm(wpm);
   }, [wpm]);
 
-  /** Play/pause. Ignored during the countdown, like the legacy app. After the end, plays again from the top. */
-  const toggle = useCallback(() => {
+  const play = useCallback(() => {
     const engine = engineRef.current;
-    if (!engine || status === "countdown") return;
-    if (engine.isPlaying) {
-      engine.pause();
-      setStatus("paused");
-    } else {
-      clearTimers(timersRef.current); // drop a pending onEnded
-      engine.play();
-      setStatus("playing");
-    }
-  }, [status]);
+    if (!engine) return;
+    clearTimers(timersRef.current); // a pending countdown or end screen
+    engine.play();
+    setState("playing");
+  }, []);
 
-  /** Pause without toggling (used when a word is tapped, Phase 3). */
   const pause = useCallback(() => {
     const engine = engineRef.current;
     if (engine?.isPlaying) {
       engine.pause();
-      setStatus("paused");
+      setState("paused");
     }
   }, []);
 
-  /** Back to the first line, then the countdown again. */
+  /** Play/pause. Ignored during the countdown. After the end, plays again from the top. */
+  const toggle = useCallback(() => {
+    if (status === "countdown") return;
+    if (engineRef.current?.isPlaying) pause();
+    else play();
+  }, [status, pause, play]);
+
+  /** Back to the first line; then the countdown, or idle with reduced motion. */
   const restart = useCallback(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const timers = timersRef.current;
-    clearTimers(timers);
+    clearTimers(timersRef.current);
     engine.reset();
     onRestartRef.current?.();
     setCount(COUNTDOWN_FROM);
-    setStatus("countdown");
-    scheduleCountdown(timers, setCount, () => {
-      engine.play();
-      setStatus("playing");
-    });
+    if (prefersReducedMotion()) {
+      setState("idle");
+    } else {
+      setState("countdown");
+      startCountdown(engine);
+    }
+  }, [startCountdown]);
+
+  const afterSeek = useCallback((engine: TeleprompterEngine) => {
+    if (engine.ended) return; // seeking to the very end ends the passage
+    if (!engine.isPlaying) setState("paused");
   }, []);
+
+  /** Jump to a fraction (0–1). Cancels a countdown; keeps playing if playing. */
+  const seek = useCallback(
+    (progress: number) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      clearTimers(timersRef.current);
+      engine.seek(progress);
+      afterSeek(engine);
+    },
+    [afterSeek],
+  );
+
+  /** Bring word `index` to the reading line (used to follow the voice during Listen). */
+  const seekToWord = useCallback(
+    (index: number) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      clearTimers(timersRef.current);
+      engine.seekToWord(index);
+      afterSeek(engine);
+    },
+    [afterSeek],
+  );
+
+  const getProgress = useCallback(() => engineRef.current?.progress ?? 0, []);
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target instanceof Element ? e.target : null;
-    if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+    if (target?.closest("input, textarea, select, [contenteditable='true'], [role='menu'], [role='dialog']")) return;
 
     if (e.key === "Escape") {
-      onExit?.();
-    } else if (e.code === "Space" && spaceToggles && !target?.closest("button, a")) {
+      onExit?.(); // always, also on the end screen
+      return;
+    }
+    if (!keyboard || target?.closest("[role='slider']")) return; // the scrubber handles its own keys
+
+    if (e.code === "Space" && !target?.closest("button, a")) {
       e.preventDefault();
       toggle();
     } else if (e.key === "r" || e.key === "R") {
       restart();
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      seek(getProgress() + (e.key === "ArrowRight" ? KEY_SEEK : -KEY_SEEK));
     }
   });
 
@@ -184,11 +243,18 @@ export function useTeleprompter({ wpm, onExit, onEnded, onRestart, spaceToggles 
     viewportRef,
     textRef,
     lineRef,
-    barRef,
+    progressRef,
+    elapsedRef,
+    totalRef,
     status,
     count,
-    toggle,
+    reducedMotion,
+    play,
     pause,
+    toggle,
     restart,
+    seek,
+    seekToWord,
+    getProgress,
   };
 }

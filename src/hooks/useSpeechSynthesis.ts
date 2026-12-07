@@ -1,17 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 type SpeakOptions = {
-  /** Speech rate. Legacy values: 0.8 for single words, 0.95 for the passage. */
+  /** Speech rate. 0.8 for single words, 0.95 for the passage. */
   rate?: number;
   /** Called when this utterance finishes, fails or is cancelled. */
   onEnd?: () => void;
+  /**
+   * Called as each word starts, with its character offset in `text`
+   * (the utterance's `boundary` events). Not every voice reports them:
+   * many network voices don't, so treat this as an enhancement.
+   */
+  onWord?: (charIndex: number) => void;
 };
 
 let cachedVoice: SpeechSynthesisVoice | null | undefined;
 
-/** First en-US voice, as in the legacy app. Voices can load late, so this is re-read on `voiceschanged`. */
+/** First en-US voice. Voices can load late, so this is re-read on `voiceschanged`. */
 function englishVoice(): SpeechSynthesisVoice | null {
   if (cachedVoice === undefined || cachedVoice === null) {
     cachedVoice = window.speechSynthesis.getVoices().find((v) => /^en(-|_)US/i.test(v.lang)) ?? null;
@@ -19,24 +25,29 @@ function englishVoice(): SpeechSynthesisVoice | null {
   return cachedVoice;
 }
 
+const noSubscribe = () => () => {};
+const isSupported = () => typeof window.speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
+
 /**
- * Text-to-speech (ARCHITECTURE.md §3.4). `speak` returns false when the
- * browser cannot speak, so the caller can show a message. Any speech still
- * playing is cancelled when the component unmounts.
+ * Text-to-speech (ARCHITECTURE.md §3.4).
+ * `supported` is false on the server and in browsers without speech synthesis;
+ * `speak` returns false when it could not start. Speech is cancelled on unmount.
  */
 export function useSpeechSynthesis() {
+  const supported = useSyncExternalStore(noSubscribe, isSupported, () => false);
   const [speaking, setSpeaking] = useState(false);
   const current = useRef<SpeechSynthesisUtterance | null>(null);
 
   useEffect(() => {
-    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    if (!synth) return;
+    if (!isSupported()) return;
+    const synth = window.speechSynthesis;
     const reset = () => (cachedVoice = undefined);
     synth.getVoices(); // starts loading voices in Chrome
     synth.addEventListener?.("voiceschanged", reset);
     return () => {
       synth.removeEventListener?.("voiceschanged", reset);
       current.current = null;
+      setSpeaking(false);
       try {
         synth.cancel();
       } catch {
@@ -55,10 +66,10 @@ export function useSpeechSynthesis() {
     }
   }, []);
 
-  const speak = useCallback((text: string, { rate = 0.9, onEnd }: SpeakOptions = {}): boolean => {
+  const speak = useCallback((text: string, { rate = 0.9, onEnd, onWord }: SpeakOptions = {}): boolean => {
+    if (!isSupported()) return false;
     try {
       const synth = window.speechSynthesis;
-      if (!synth || typeof SpeechSynthesisUtterance === "undefined") return false;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = "en-US";
       utterance.rate = rate;
@@ -74,6 +85,11 @@ export function useSpeechSynthesis() {
       };
       utterance.onend = finish;
       utterance.onerror = finish;
+      if (onWord) {
+        utterance.onboundary = (e) => {
+          if (current.current === utterance && (e.name === "word" || !e.name)) onWord(e.charIndex);
+        };
+      }
 
       current.current = null; // so the cancelled one's end event is ignored
       synth.cancel();
@@ -88,5 +104,5 @@ export function useSpeechSynthesis() {
     }
   }, []);
 
-  return { speak, cancel, speaking };
+  return { supported, speaking, speak, cancel };
 }
