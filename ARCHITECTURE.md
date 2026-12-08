@@ -626,7 +626,7 @@ Each phase ends with something that can be checked on its own. Don't start the n
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Server only | Read automatically by `@ai-sdk/google` |
 | `GEMINI_MODEL` | Server only | Model ID (default `gemini-3.8-flash`) |
 | `GEMINI_FALLBACK_MODEL` | Server only | Used when the primary is overloaded or too slow (default `gemini-3.5-flash-lite`; `none` turns it off) |
-| `UPSTASH_REDIS_REST_URL` / `_TOKEN` | Server only | Quota counters in production (Phase 5+) |
+| `UPSTASH_REDIS_REST_URL` / `_TOKEN` | Server only | Quota counters in production (Phase 5+). `KV_REST_API_URL` / `KV_REST_API_TOKEN`, set by the Vercel Marketplace integration, work too |
 | `DATABASE_URL` | Server only | Postgres connection (Phase 7+) |
 | `AUTH_SECRET` | Server only | Signs Auth.js sessions |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Server only | Google sign-in |

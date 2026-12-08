@@ -246,10 +246,11 @@ const globalForQuota = globalThis as unknown as { __ssQuota?: Quota };
 /** One shared instance (it survives hot reloads in development). */
 export function defaultQuota(): Quota {
   if (globalForQuota.__ssQuota) return globalForQuota.__ssQuota;
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  // Upstash's own names, or the KV_* names the Vercel Marketplace integration sets.
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   if (process.env.VERCEL) {
-    if (!url || !token) console.warn("[quota] UPSTASH_REDIS_REST_URL/TOKEN not set: counting in memory, per instance.");
+    if (!url || !token) console.warn("[quota] No Redis (UPSTASH_REDIS_REST_* or KV_REST_API_*): counting in memory, per instance.");
     if (!process.env.QUOTA_IP_SALT) console.warn("[quota] QUOTA_IP_SALT not set: IP hashes use the default salt.");
   }
   const store = url && token ? new UpstashStore(new Redis({ url, token })) : new MemoryStore();
