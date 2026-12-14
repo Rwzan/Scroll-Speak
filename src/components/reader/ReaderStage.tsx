@@ -32,6 +32,7 @@ import { SPEECH_MESSAGES } from "./messages";
 import { ProgressScrubber } from "./ProgressScrubber";
 import { ReaderControls } from "./ReaderControls";
 import { ReaderHeader } from "./ReaderHeader";
+import { ReportDialog } from "./ReportDialog";
 import { Teleprompter } from "./Teleprompter";
 
 type Props = {
@@ -84,6 +85,7 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
   /** The last line was held, but "Check me" hasn't heard the last word yet: give it a moment. */
   const [awaitingLast, setAwaitingLast] = useState(false);
   const tipSeen = useTapTipSeen();
+  const [reporting, setReporting] = useState(false);
 
   // "Continue reading" start point; read once on the client (sessionStorage).
   const [startAt] = useState(() => (typeof window === "undefined" ? 0 : peekResume(passage.id)));
@@ -252,7 +254,11 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
   };
 
   const goNext = () => {
-    const id = choosePassage(selectionFor(passage, getSelection()), passage.id);
+    const selection = selectionFor(passage, getSelection());
+    // A subtopic can run dry (e.g. its last shared passage was just reported): then the whole topic.
+    const id =
+      choosePassage(selection, passage.id) ??
+      (selection.subtopicId ? choosePassage({ topicId: selection.topicId, subtopicId: null }, passage.id) : null);
     if (!id) return;
     if (id === passage.id) restart(); // only one passage in this choice
     else router.push(`/read/${id}`);
@@ -295,6 +301,10 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
           aiGenerated={passage.source === "ai"}
           textScale={textScale}
           onTextScale={setTextScale}
+          onReport={() => {
+            pause();
+            setReporting(true);
+          }}
         />
         <ProgressScrubber
           ref={progressRef}
@@ -383,6 +393,9 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
           onAgain={restart}
           onBack={() => router.push("/")}
         />
+      )}
+      {passage.source === "ai" && (
+        <ReportDialog passageId={passage.id} open={reporting} onOpenChange={setReporting} onReported={goNext} />
       )}
     </section>
   );

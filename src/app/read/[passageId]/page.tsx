@@ -5,9 +5,24 @@ import { GeneratedReader } from "@/components/reader/GeneratedReader";
 import { ReaderStage } from "@/components/reader/ReaderStage";
 import { StageFallback } from "@/components/reader/StageFallback";
 import { getPassage, getTopic, library } from "@/content";
+import { defaultDb } from "@/db";
+import { getSharedPassage } from "@/lib/community";
 import { isGeneratedId } from "@/lib/my-passages";
+import type { Passage } from "@/lib/schemas/passage";
 
 type Params = PageProps<"/read/[passageId]">["params"];
+
+/** A shared passage, or null (no database, not found, hidden, or the database is down). */
+async function loadShared(id: string): Promise<Passage | null> {
+  const db = defaultDb();
+  if (!db) return null;
+  try {
+    return await getSharedPassage(db, id);
+  } catch (e) {
+    console.error("[library] could not load a passage:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
 
 /** Prerender every curated passage at build time. */
 export async function generateStaticParams() {
@@ -38,8 +53,15 @@ export default function ReadPage({ params }: PageProps<"/read/[passageId]">) {
 async function Reader({ params }: { params: Params }) {
   const { passageId } = await params;
   const passage = getPassage(passageId);
-  // Generated passages live in this browser until Phase 7 (ARCHITECTURE.md §3.5).
-  if (!passage && isGeneratedId(passageId)) return <GeneratedReader id={passageId} />;
+  // Generated passages: from the shared library (any device, ADR-28), else from this browser.
+  if (!passage && isGeneratedId(passageId)) {
+    const shared = await loadShared(passageId);
+    const sharedTopic = shared && getTopic(shared.topicId);
+    if (shared && sharedTopic) {
+      return <ReaderStage key={shared.id} passage={shared} topicName={sharedTopic.name} topicColor={sharedTopic.color} />;
+    }
+    return <GeneratedReader id={passageId} />;
+  }
   const topic = passage && getTopic(passage.topicId);
   // Unknown ids render the 404 page. With Cache Components the HTTP status
   // stays 200 (streamed) and Next.js adds <meta name="robots" content="noindex">.

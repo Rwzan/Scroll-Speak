@@ -5,8 +5,9 @@ import type { CSSProperties } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getPassages } from "@/content";
 import { useHistory } from "@/lib/history";
-import type { Selection } from "@/lib/picker";
+import { READERS_SUBTOPIC, type Selection } from "@/lib/picker";
 import { readPassageIds } from "@/lib/progress";
+import { useSharedLibrary } from "@/lib/shared-library";
 import type { Topic } from "./TopicGrid";
 
 type Props = {
@@ -21,20 +22,36 @@ type Props = {
  */
 export function SubtopicSheet({ topic, onClose, onChoose }: Props) {
   const read = readPassageIds(useHistory());
-  const count = (subtopicId?: string) => {
-    const passages = topic ? getPassages(topic.id, subtopicId) : [];
-    return { total: passages.length, read: passages.filter((p) => read.has(p.id)).length };
-  };
+  const shared = useSharedLibrary().filter((p) => p.topicId === topic?.id);
+  const tally = (ids: string[]) => ({ total: ids.length, read: ids.filter((id) => read.has(id)).length });
+  const curatedIds = (subtopicId?: string) => (topic ? getPassages(topic.id, subtopicId).map((p) => p.id) : []);
+  const sharedIds = shared.map((p) => p.id);
 
   const options = topic
     ? [
-        { key: "all", label: `Anything in ${topic.name}`, selection: { topicId: topic.id, subtopicId: null }, ...count() },
+        {
+          key: "all",
+          label: `Anything in ${topic.name}`,
+          selection: { topicId: topic.id, subtopicId: null },
+          ...tally([...curatedIds(), ...sharedIds]),
+        },
         ...topic.subtopics.map((s) => ({
           key: s.id,
           label: s.name,
           selection: { topicId: topic.id, subtopicId: s.id },
-          ...count(s.id),
+          ...tally(curatedIds(s.id)),
         })),
+        // Passages other readers generated in this topic (ADR-28)
+        ...(sharedIds.length > 0
+          ? [
+              {
+                key: READERS_SUBTOPIC,
+                label: "From readers (AI-generated)",
+                selection: { topicId: topic.id, subtopicId: READERS_SUBTOPIC },
+                ...tally(sharedIds),
+              },
+            ]
+          : []),
       ]
     : [];
 

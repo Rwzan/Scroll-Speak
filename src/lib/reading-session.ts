@@ -2,6 +2,7 @@
 
 import { library } from "@/content";
 import { pickPassage, poolFor, type Selection } from "@/lib/picker";
+import { sharedPool } from "@/lib/shared-library";
 import { EMPTY_TRAIL, forwardOf, previousOf, visit, type Trail } from "@/lib/trail";
 
 /**
@@ -73,7 +74,8 @@ export function choosePassage(selection: Selection, currentId: string | null = n
     const forward = forwardOf(getTrail());
     if (forward) return forward;
   }
-  const result = pickPassage(poolFor(library, selection), getSeen(), currentId);
+  // Curated passages and the shared ones other readers generated (ADR-28).
+  const result = pickPassage(poolFor([...library, ...sharedPool()], selection), getSeen(), currentId);
   if (!result) return null;
   write(SEEN_KEY, [...result.seen]);
   return result.id;

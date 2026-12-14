@@ -93,7 +93,7 @@ test("generate → read → answer the question → see the explanation; it all 
 
   await waitForReader(page);
   await expect(page.getByRole("heading", { name: "Picnics under the blossoms" })).toBeVisible();
-  await expect(page.getByText("AI-generated", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^AI-generated/)).toBeVisible();
 
   await page.clock.runFor(2100 + 60_000);
   await expect(endScreen(page)).toBeVisible();
@@ -154,7 +154,7 @@ test("a failed generation offers a curated passage instead", async ({ page }) =>
   // (the form page stays alive, hidden, after navigation: ADR-6)
   const stage = page.getByRole("region", { name: "Reading stage" });
   await expect(stage.getByText("Space", { exact: true })).toBeVisible();
-  await expect(stage.getByText("AI-generated", { exact: true })).toHaveCount(0);
+  await expect(stage.getByText(/^AI-generated/)).toHaveCount(0);
 });
 
 test("with no passages left today, the limit card replaces the form", async ({ page }) => {

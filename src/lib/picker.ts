@@ -7,8 +7,14 @@ export type Selection = {
   subtopicId: string | null;
 };
 
+/** The pseudo-subtopic of passages other readers generated (ADR-28). */
+export const READERS_SUBTOPIC = "from-readers";
+
+/** What the picker needs from a passage: curated ones, or summaries of shared ones. */
+export type PoolEntry = Pick<Passage, "id" | "topicId" | "subtopicId">;
+
 /** Passage ids that belong to a selection, in library order. */
-export function poolFor(library: readonly Passage[], selection: Selection): string[] {
+export function poolFor(library: readonly PoolEntry[], selection: Selection): string[] {
   return library
     .filter((p) => p.topicId === selection.topicId && (!selection.subtopicId || p.subtopicId === selection.subtopicId))
     .map((p) => p.id);
@@ -49,9 +55,11 @@ export function pickPassage(
  * a link) Next continues in the passage's whole topic.
  */
 export function selectionFor(passage: Passage, stored: Selection | null): Selection {
+  // A generated passage belongs to its topic's "From readers" group.
+  const subtopicId = passage.subtopicId ?? (passage.source === "ai" ? READERS_SUBTOPIC : undefined);
   const fits =
     stored &&
     stored.topicId === passage.topicId &&
-    (stored.subtopicId === null || stored.subtopicId === passage.subtopicId);
+    (stored.subtopicId === null || stored.subtopicId === subtopicId);
   return fits ? stored : { topicId: passage.topicId, subtopicId: null };
 }

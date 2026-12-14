@@ -2,7 +2,7 @@
 
 This document is the plan, and now the record, of the move from one static `index.html` to a full-stack, AI-powered Next.js app.
 
-**Status:** Phases 0–6 are built (curated library, reader, speech, home, progress, word list, redesign, the AI generation API, and the generation UI with comprehension questions). Phase 7 onward (database, accounts) is planned. Deliberate deviations from the original plan are recorded as ADRs in §8.
+**Status:** Phases 0–6 are built (curated library, reader, speech, home, progress, word list, redesign, the AI generation API, and the generation UI with comprehension questions). The shared library (every generated passage stored in Postgres and offered to every reader, ADR-28) is built; the rest of Phase 7 (accounts) is planned. Deliberate deviations from the original plan are recorded as ADRs in §8.
 
 **Target stack:** Next.js (App Router) · TypeScript (strict) · Tailwind CSS · shadcn/ui · Vercel AI SDK (`ai`) · Google Gemini (`gemini-3.8-flash`) via `@ai-sdk/google` · Zod · Auth.js (optional sign-in) · Postgres + Drizzle ORM · Upstash Redis (quota) · Vitest + Playwright.
 
@@ -49,7 +49,10 @@ scroll-speak/
 ├── legacy/
 │   └── index.html                   # Original app, kept read-only for reference during migration
 ├── scripts/
-│   └── migrate-legacy.ts            # One-time: legacy/index.html → src/content/* (npm run migrate:legacy)
+│   ├── migrate-legacy.ts            # One-time: legacy/index.html → src/content/* (npm run migrate:legacy)
+│   ├── migrate.ts                   # Applies drizzle/ migrations before next build (skipped without a database)
+│   └── sample-passages.ts           # Phase 5 review: 10 real passages from a running server → samples/
+├── drizzle/                         # SQL migrations from drizzle-kit (npm run db:generate), committed
 │
 ├── public/                          # Static assets (favicon etc.)
 │
@@ -69,9 +72,11 @@ scroll-speak/
 │   │   ├── actions/                 # Server actions; each reads the user from auth(), never from input   [Phase 7]
 │   │   └── api/
 │   │       ├── auth/[...nextauth]/route.ts # Auth.js handlers                                              [Phase 7]
+│   │       ├── library/route.ts      # GET: shared passages (metadata, newest first, CDN-cached 30 s)
 │   │       └── passages/
-│   │           ├── generate/route.ts # POST: AI passage generation (§2); thin, wires lib/api/passages.ts
-│   │           └── quota/route.ts    # GET: passages left today
+│   │           ├── generate/route.ts # POST: AI passage generation (§2); stores it in the shared library
+│   │           ├── quota/route.ts    # GET: passages left today
+│   │           └── [id]/report/route.ts # POST { reason }: one report per network; 3 hide it for everyone
 │   │
 │   ├── components/
 │   │   ├── ui/                      # shadcn/ui (Base UI flavour, ADR-2): button, dialog, dropdown-menu,
@@ -139,7 +144,9 @@ scroll-speak/
 │   │   │   ├── generate.ts          # generatePassage: two attempts, validate, add id/source/topicId
 │   │   │   ├── validatePassage.ts   # The §2.5 checks, as messages the retry prompt can quote
 │   │   │   └── lengths.ts           # short / standard / long targets (not server-only: the form uses them)
-│   │   ├── api/passages.ts          # createGenerateHandler / createQuotaHandler (injectable model + quota)
+│   │   ├── api/passages.ts          # Handler factories: generate, quota, library, report (injectable deps)
+│   │   ├── community.ts             # Shared library on the server: share, get, list, report (server only)
+│   │   ├── shared-library.ts        # Shared library on the client: list, "From readers" pool, reported ids
 │   │   ├── local-store.ts           # Typed localStorage store + useSyncExternalStore hook
 │   │   ├── progress.ts              # History schema; continue reading, topic progress, week, streak (pure)
 │   │   ├── words.ts                 # Word list schema; save, remove, Leitner review schedule (pure)
@@ -151,8 +158,8 @@ scroll-speak/
 │   │   └── quota.ts                 # Daily limit: visitor cookie + IP keys, reserve/refund, Upstash or memory
 │   │
 │   ├── db/
-│   │   ├── schema.ts                # Drizzle tables (§4.3)
-│   │   └── index.ts                 # Postgres client (server only)
+│   │   ├── schema.ts                # Drizzle tables: passages, reports (accounts tables in Phase 7)
+│   │   └── index.ts                 # defaultDb(): Neon over HTTP, or null without DATABASE_URL (server only)
 │   │
 │   ├── content/
 │   │   ├── index.ts                 # Public API: library, topics, getPassage, getPassages, getTopic
@@ -627,7 +634,7 @@ Each phase ends with something that can be checked on its own. Don't start the n
 | `GEMINI_MODEL` | Server only | Model ID (default `gemini-3.8-flash`) |
 | `GEMINI_FALLBACK_MODEL` | Server only | Used when the primary is overloaded or too slow (default `gemini-3.5-flash-lite`; `none` turns it off) |
 | `UPSTASH_REDIS_REST_URL` / `_TOKEN` | Server only | Quota counters in production (Phase 5+). `KV_REST_API_URL` / `KV_REST_API_TOKEN`, set by the Vercel Marketplace integration, work too |
-| `DATABASE_URL` | Server only | Postgres connection (Phase 7+) |
+| `DATABASE_URL` | Server only | Postgres (Neon) for the shared library; set by the Vercel Neon integration (`POSTGRES_URL` works too). Without it, generated passages stay in the browser |
 | `AUTH_SECRET` | Server only | Signs Auth.js sessions |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Server only | Google sign-in |
 | `AUTH_RESEND_KEY` / `EMAIL_FROM` | Server only | Email sign-in links |
@@ -690,4 +697,5 @@ Deliberate deviations from the original plan, and decisions the plan didn't cove
 | **ADR-25** | **Curated questions live in `content/questions.ts`**, joined to the library in `content/index.ts`. | `library.ts` must stay identical to the legacy data (the migration test compares them). The questions are new content, written for each passage. |
 | **ADR-26** | **The first answer counts.** The options then lock, the right one is marked, and the explanation appears. The score is stored on the latest reading of that passage (`quizCorrect`). | A quiz that can be retried until correct measures nothing. Showing the answer and the explanation at once turns a wrong answer into learning. |
 | **ADR-27** | **From the first user test:** the last line is held on the reading line for its reading time (`endHoldMs`: its words at the chosen speed, at least 900 ms). With "Check me" on, the reader also waits up to 3 s for the last word to be heard. During "Check me", words the line has passed without being heard turn red (`--word-missed`). A one-time tip, "Tap any word to hear it", shows until it is dismissed or a word is tapped (`lib/tips.ts`). | Testers ran out of time on the last sentence, didn't know words could be tapped, and wanted to see their mistakes while reading, not only on the end screen. |
+| **ADR-28** | **A shared library, ahead of accounts.** Every generated passage is stored in Postgres (Neon, Drizzle) and offered to every reader in its topic: in "Anything in <topic>" and in a "From readers (AI-generated)" group, labelled "AI-generated · from readers" in the reader. `/read/{uuid}` loads it on any device, falling back to the browser's copy. Passages appear at once; a Report button (four reasons) hides one for the reporter at once and for everyone after reports from 3 different networks (hashed IPs, one each). Migrations run in the build (`scripts/migrate.ts`). Without a database everything works as before. Tests use PGlite with the real migrations. | The owner's decision: generated passages should grow the library for everyone, without waiting for review. Hiding after several independent reports keeps one person from removing a passage alone, while letting readers remove a bad one quickly. Moving the database ahead of sign-in lets accounts (Phase 7) build on it. |
 

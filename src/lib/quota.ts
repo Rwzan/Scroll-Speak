@@ -222,6 +222,22 @@ export function clientIp(req: Request): string {
   return forwarded || req.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
+/** A salted hash: the only form in which visitor and network ids are ever stored. */
+export function saltedHash(value: string, salt = quotaConfigFromEnv().salt): string {
+  return createHash("sha256").update(`${salt}:${value}`).digest("hex").slice(0, 32);
+}
+
+/** The requester's network (hashed IP): one report per network per passage. */
+export function networkKey(req: Request): string {
+  return saltedHash(`ip:${clientIp(req)}`);
+}
+
+/** The requester's browser (hashed ss_vid cookie), or null without a valid cookie. */
+export function visitorKey(req: Request): string | null {
+  const vid = readCookie(req.headers.get("cookie"), VISITOR_COOKIE);
+  return vid && UUID.test(vid) ? saltedHash(`vid:${vid}`) : null;
+}
+
 // ── The app's instance, configured from the environment ─────────────────────
 
 function positiveInt(value: string | undefined, fallback: number): number {
