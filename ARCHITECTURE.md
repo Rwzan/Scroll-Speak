@@ -2,7 +2,7 @@
 
 This document is the plan, and now the record, of the move from one static `index.html` to a full-stack, AI-powered Next.js app.
 
-**Status:** Phases 0–6 are built (curated library, reader, speech, home, progress, word list, redesign, the AI generation API, and the generation UI with comprehension questions). The shared library (every generated passage stored in Postgres and offered to every reader, ADR-28) is built; the rest of Phase 7 (accounts) is planned. Deliberate deviations from the original plan are recorded as ADRs in §8.
+**Status:** Phases 0–6 are built, and Phase 7 mostly: the shared library (ADR-28) and optional Google accounts with synced history and words (ADR-29, ADR-30). Still open from Phase 7: email sign-in links (they need a domain of our own to send from) and a `/account` page with reading history. Deliberate deviations from the original plan are recorded as ADRs in §8.
 
 **Target stack:** Next.js (App Router) · TypeScript (strict) · Tailwind CSS · shadcn/ui · Vercel AI SDK (`ai`) · Google Gemini (`gemini-3.8-flash`) via `@ai-sdk/google` · Zod · Auth.js (optional sign-in) · Postgres + Drizzle ORM · Upstash Redis (quota) · Vitest + Playwright.
 
@@ -57,7 +57,6 @@ scroll-speak/
 ├── public/                          # Static assets (favicon etc.)
 │
 ├── src/
-│   ├── auth.ts                      # Auth.js config: providers, Drizzle adapter, callbacks (§4)         [Phase 7]
 │   ├── app/
 │   │   ├── layout.tsx               # Fonts (next/font), ThemeProvider (next-themes), TooltipProvider, <Toaster/>
 │   │   ├── page.tsx                 # Home: book intro, continue reading, this week, the library
@@ -67,11 +66,13 @@ scroll-speak/
 │   │   ├── words/
 │   │   │   └── page.tsx             # My words: saved words and their review
 │   │   ├── generate/page.tsx        # "Write a new passage": form, quota, your passages → reading stage
-│   │   ├── signin/page.tsx          # Sign-in page in the book style (Google, email link)                 [Phase 7]
-│   │   ├── account/page.tsx         # History, library, scores, delete account (signed in only)           [Phase 7]
-│   │   ├── actions/                 # Server actions; each reads the user from auth(), never from input   [Phase 7]
+│   │   ├── signin/page.tsx          # Sign in with Google, or continue without an account (?next= stays on this site)
+│   │   ├── privacy/page.tsx         # What is stored, with and without an account
+│   │   ├── account/page.tsx         # History, scores (account deletion is in the account menu)          [later]
 │   │   └── api/
-│   │       ├── auth/[...nextauth]/route.ts # Auth.js handlers                                              [Phase 7]
+│   │       ├── auth/[...all]/route.ts # Better Auth: Google sign-in, callback, session, sign out (404 when off)
+│   │       ├── me/route.ts           # GET { enabled, user } · DELETE: delete my account and its data
+│   │       ├── me/data/route.ts      # GET / PUT: synced history and words (merged on the server)
 │   │       ├── library/route.ts      # GET: shared passages (metadata, newest first, CDN-cached 30 s)
 │   │       └── passages/
 │   │           ├── generate/route.ts # POST: AI passage generation (§2); stores it in the shared library
@@ -116,7 +117,7 @@ scroll-speak/
 │   │   ├── generate/
 │   │   │   ├── GenerateForm.tsx     # Topic, angle, region, length; quota line, writing, errors, limit card
 │   │   │   └── MyPassagesList.tsx   # "Your passages": open again or remove
-│   │   └── auth/                    # UserMenu, SignInButtons, SaveNudge                                  [Phase 7]
+│   │   └── account/                 # UserMenu (sign in / avatar menu / delete), SignInCard, SaveNudge, AccountSync
 │   │
 │   ├── hooks/
 │   │   ├── useTeleprompter.ts       # Engine + status (idle…ended), countdown, seek, keyboard (§3.3)
@@ -145,6 +146,10 @@ scroll-speak/
 │   │   │   ├── validatePassage.ts   # The §2.5 checks, as messages the retry prompt can quote
 │   │   │   └── lengths.ts           # short / standard / long targets (not server-only: the form uses them)
 │   │   ├── api/passages.ts          # Handler factories: generate, quota, library, report (injectable deps)
+│   │   ├── auth.ts                  # Better Auth (Google, Drizzle adapter); getAuth() null when not configured
+│   │   ├── account.ts               # Client: { enabled, user } from /api/me; signInWithGoogle, signOutOfAccount
+│   │   ├── sync.ts                  # mergeHistory / mergeWords: two devices' data merged, nothing lost (pure)
+│   │   ├── api/me.ts                # Handler factories: me, data (sync), delete
 │   │   ├── community.ts             # Shared library on the server: share, get, list, report (server only)
 │   │   ├── shared-library.ts        # Shared library on the client: list, "From readers" pool, reported ids
 │   │   ├── local-store.ts           # Typed localStorage store + useSyncExternalStore hook
@@ -466,6 +471,8 @@ Until Phase 7, generated passages are kept in this browser's `localStorage` (`ss
 
 ## 4. Accounts (optional sign-in)
 
+> Built with **Better Auth** instead of Auth.js (ADR-29), Google only for now, and with history and words synced as one merged document per user (ADR-30). The outline below is the original plan; the ADRs record where the build differs.
+
 **Rule:** signing in only adds features, it never takes any away. An anonymous visitor can do everything in §2 and §3. Sign-in is offered quietly, through a button in the header and a small dismissible prompt, and never as a screen the user has to get past.
 
 ### 4.1 What an account adds
@@ -543,10 +550,10 @@ After that, `lib/history.ts` writes to the server while the user is signed in an
 ### 4.7 Security and privacy
 
 - **What is stored from Google:** only name, email and avatar.
-- **Secrets:** `AUTH_SECRET` signs sessions. Auth.js handles CSRF on its own routes.
+- **Secrets:** `BETTER_AUTH_SECRET` signs sessions. Better Auth checks the origin of its own POST routes (CSRF).
 - **Server actions** take the `userId` **only from `auth()`**, never from what the client sends. Every query is filtered by that ID.
 - **Tests:** a test checks that one user can never read or change another user's history or library.
-- **Playwright:** signs in through a test-only credentials provider that is enabled when `AUTH_TEST_MODE=1`. The build fails if that flag is set in production.
+- **Playwright:** the e2e server has no database, so accounts are off there; the account screens are tested with `/api/me` mocked, and the account API and syncing against PGlite (`tests/api/accounts.test.ts`), including that one user can't read or change another's data.
 - **Privacy page:** the README privacy section and a short `/privacy` page explain what is stored and how to delete it.
 
 ---
@@ -635,10 +642,9 @@ Each phase ends with something that can be checked on its own. Don't start the n
 | `GEMINI_FALLBACK_MODEL` | Server only | Used when the primary is overloaded or too slow (default `gemini-3.5-flash-lite`; `none` turns it off) |
 | `UPSTASH_REDIS_REST_URL` / `_TOKEN` | Server only | Quota counters in production (Phase 5+). `KV_REST_API_URL` / `KV_REST_API_TOKEN`, set by the Vercel Marketplace integration, work too |
 | `DATABASE_URL` | Server only | Postgres (Neon) for the shared library; set by the Vercel Neon integration (`POSTGRES_URL` works too). Without it, generated passages stay in the browser |
-| `AUTH_SECRET` | Server only | Signs Auth.js sessions |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Server only | Google sign-in |
-| `AUTH_RESEND_KEY` / `EMAIL_FROM` | Server only | Email sign-in links |
-| `AUTH_TEST_MODE` | Test only | Enables the test sign-in provider. Never set it in production. |
+| `BETTER_AUTH_SECRET` | Server only | Signs sessions (a long random string) |
+| `BETTER_AUTH_URL` | Server only | The site's address, e.g. `https://scroll-speak-sand.vercel.app` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Server only | Google sign-in. Redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/google` |
 | `QUOTA_DAILY_LIMIT` | Server only | Passages per browser per day (default `10`) |
 | `QUOTA_DAILY_LIMIT_USER` | Server only | Passages per account per day (default: same as above) |
 | `QUOTA_IP_DAILY_LIMIT` | Server only | Backstop per IP per day (default `30`) |
@@ -698,4 +704,6 @@ Deliberate deviations from the original plan, and decisions the plan didn't cove
 | **ADR-26** | **The first answer counts.** The options then lock, the right one is marked, and the explanation appears. The score is stored on the latest reading of that passage (`quizCorrect`). | A quiz that can be retried until correct measures nothing. Showing the answer and the explanation at once turns a wrong answer into learning. |
 | **ADR-27** | **From the first user test:** the last line is held on the reading line for its reading time (`endHoldMs`: its words at the chosen speed, at least 900 ms). With "Check me" on, the reader also waits up to 3 s for the last word to be heard. During "Check me", words the line has passed without being heard turn red (`--word-missed`). A one-time tip, "Tap any word to hear it", shows until it is dismissed or a word is tapped (`lib/tips.ts`). | Testers ran out of time on the last sentence, didn't know words could be tapped, and wanted to see their mistakes while reading, not only on the end screen. |
 | **ADR-28** | **A shared library, ahead of accounts.** Every generated passage is stored in Postgres (Neon, Drizzle) and offered to every reader in its topic: in "Anything in <topic>" and in a "From readers (AI-generated)" group, labelled "AI-generated · from readers" in the reader. `/read/{uuid}` loads it on any device, falling back to the browser's copy. Passages appear at once; a Report button (four reasons) hides one for the reporter at once and for everyone after reports from 3 different networks (hashed IPs, one each). Migrations run in the build (`scripts/migrate.ts`). Without a database everything works as before. Tests use PGlite with the real migrations. | The owner's decision: generated passages should grow the library for everyone, without waiting for review. Hiding after several independent reports keeps one person from removing a passage alone, while letting readers remove a bad one quickly. Moving the database ahead of sign-in lets accounts (Phase 7) build on it. |
+| **ADR-29** | **Better Auth instead of Auth.js**, Google only for now. Sessions in Postgres (60 days). Sign-in turns on only when `DATABASE_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are all set; otherwise the site works exactly as without accounts. The browser learns whether accounts are on, and who is signed in, from `GET /api/me`. Deleting the account is our own `DELETE /api/me` (one row; everything else cascades; owned passages keep `ownerId = null`). With an account, the daily limit also counts per account (`quota:user:{id}:{day}`), shared by all its devices. | In December 2026 Auth.js v5 (`next-auth`) is still a beta last released in July, and the Auth.js project has joined Better Auth, which is stable (1.7), maintained, and supports Next 16, Drizzle 0.45 and Vitest 5. Email sign-in links need a domain of our own to send from (Resend can't send from `vercel.app`), so they wait. Better Auth's built-in delete needs a fresh session or a verification email; one checked database delete is simpler and does the same. |
+| **ADR-30** | **Syncing is one merged document per user** (`user_data`: the same Zod-checked `History` and `WordList` the browser keeps), not the planned `readings` / `user_prefs` tables. The browser sends its copy (at sign-in, 1.5 s after a change, when the tab is shown again); the server merges it with what it has and returns the result. Readings are the union; a word's latest change wins, and a removal leaves a dated record so another device's older copy doesn't bring it back. Signing out clears this browser's copy (it is safe on the server). Speed and text size stay per device. | The browser already keeps these documents and the reader works offline from them; merging on the server means two devices never overwrite each other, whatever order they sync in. One row per user is enough for a capped history (1,000 readings) and a word list. The first sign-in brings what was read anonymously into the account, so the one-time import (§4.5) needs no separate step. |
 

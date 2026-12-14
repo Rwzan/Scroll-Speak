@@ -4,6 +4,7 @@ import { BookMarkedIcon, FeatherIcon, FlameIcon, LibraryIcon } from "lucide-reac
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { UserMenu } from "@/components/account/UserMenu";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { useHistory, useWordList } from "@/lib/history";
@@ -68,7 +69,7 @@ export function SiteHeader() {
         <div className="mx-auto flex h-[60px] max-w-[1200px] items-center gap-3 px-4 sm:h-[68px] sm:gap-7 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5" aria-label="Scroll & Speak, home">
             <Rosette className="size-8" />
-            <span className="font-heading text-[17px] font-bold tracking-wide whitespace-nowrap text-primary min-[380px]:text-[19px] sm:text-[21px]">Scroll &amp; Speak</span>
+            <span className="font-heading text-[17px] font-bold tracking-wide whitespace-nowrap text-primary max-[399px]:sr-only min-[380px]:text-[19px] sm:text-[21px]">Scroll &amp; Speak</span>
           </Link>
 
           <nav aria-label="Main" className="flex gap-4 font-heading text-[13px] font-semibold tracking-[0.08em] max-sm:hidden">
@@ -103,6 +104,7 @@ export function SiteHeader() {
               </span>
             </p>
             <ThemeToggle />
+            <UserMenu />
           </div>
         </div>
       </header>

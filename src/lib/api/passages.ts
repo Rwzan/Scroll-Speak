@@ -5,6 +5,7 @@ import { isTopicId } from "@/content";
 import { defaultDb, type Db } from "@/db";
 import { generatePassage } from "@/lib/ai/generate";
 import { defaultModels } from "@/lib/ai/model";
+import { userFromRequest } from "@/lib/auth";
 import { listSharedPassages, REPORT_REASONS, reportPassage, sharePassage } from "@/lib/community";
 import { isGeneratedId } from "@/lib/my-passages";
 import { defaultQuota, networkKey, quotaHeaders, visitorKey, type Quota } from "@/lib/quota";
@@ -21,10 +22,17 @@ export type PassageApiDeps = {
   quota: () => Quota;
   /** The shared library, or null without a database. Omitted: nothing is shared. */
   db?: () => Db | null;
+  /** The signed-in user's id, or null (ADR-29). Omitted: everyone is signed out. */
+  userId?: (req: Request) => Promise<string | null>;
   newId?: () => string;
 };
 
-const defaults: PassageApiDeps = { models: defaultModels, quota: defaultQuota, db: defaultDb };
+const defaults: PassageApiDeps = {
+  models: defaultModels,
+  quota: defaultQuota,
+  db: defaultDb,
+  userId: async (req) => (await userFromRequest(req))?.id ?? null,
+};
 
 /** Largest request body accepted: the fields are capped far below this. */
 const MAX_BODY_BYTES = 4096;
@@ -45,7 +53,8 @@ export function createGenerateHandler(deps: PassageApiDeps = defaults) {
     if (models.length === 0) return error(503, "not_configured"); // no API key: nothing to count
 
     const quota = deps.quota();
-    const reservation = await quota.reserve(req);
+    const userId = (await deps.userId?.(req)) ?? null;
+    const reservation = await quota.reserve(req, userId);
     if (!reservation.ok) {
       return error(429, "daily_limit", { resetAt: reservation.resetAt.toISOString() }, quotaHeaders(reservation));
     }
@@ -61,7 +70,7 @@ export function createGenerateHandler(deps: PassageApiDeps = defaults) {
     const db = deps.db?.();
     if (db) {
       try {
-        await sharePassage(db, result.passage, visitorKey(req));
+        await sharePassage(db, result.passage, visitorKey(req), userId);
         headers.set("X-Shared", "1");
       } catch (e) {
         console.error("[library] could not share a passage:", e instanceof Error ? e.message : e);
@@ -71,9 +80,9 @@ export function createGenerateHandler(deps: PassageApiDeps = defaults) {
   };
 }
 
-export function createQuotaHandler(deps: Pick<PassageApiDeps, "quota"> = defaults) {
+export function createQuotaHandler(deps: Pick<PassageApiDeps, "quota" | "userId"> = defaults) {
   return async function GET(req: Request): Promise<Response> {
-    const state = await deps.quota().peek(req);
+    const state = await deps.quota().peek(req, (await deps.userId?.(req)) ?? null);
     return Response.json(
       { remaining: state.remaining, limit: state.limit, resetAt: state.resetAt.toISOString() },
       { headers: quotaHeaders(state) },

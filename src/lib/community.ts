@@ -26,11 +26,16 @@ export type SharedPassageSummary = {
   createdAt: string;
 };
 
-export async function sharePassage(db: Db, passage: Passage, createdBy: string | null): Promise<void> {
+export async function sharePassage(
+  db: Db,
+  passage: Passage,
+  createdBy: string | null,
+  ownerId: string | null = null,
+): Promise<void> {
   const data = Passage.parse(passage);
   await db
     .insert(passages)
-    .values({ id: data.id, topicId: data.topicId, title: data.title, data, createdBy })
+    .values({ id: data.id, topicId: data.topicId, title: data.title, data, createdBy, ownerId })
     .onConflictDoNothing();
 }
 

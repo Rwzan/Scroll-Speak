@@ -108,6 +108,8 @@ export function nextMidnight(timeZone: string, at: Date): Date {
 export type QuotaConfig = {
   limit: number;
   ipLimit: number;
+  /** Per account per day (QUOTA_DAILY_LIMIT_USER); defaults to `limit`. */
+  userLimit?: number;
   timeZone: string;
   salt: string;
   now: () => Date;
@@ -124,7 +126,7 @@ export type QuotaState = {
   setCookie?: string;
 };
 
-export type Reservation = QuotaState & { keys: string[] };
+export type Reservation = QuotaState & { keys: string[]; limits: number[] };
 
 export function createQuota(store: CounterStore, config: QuotaConfig) {
   function identify(req: Request) {
@@ -142,41 +144,54 @@ export function createQuota(store: CounterStore, config: QuotaConfig) {
     };
   }
 
-  const remaining = (vidCount: number, ipCount: number) =>
-    Math.max(0, Math.min(config.limit - vidCount, config.ipLimit - ipCount));
+  /**
+   * Every key that applies, with its limit (§4.4): this browser, this network,
+   * and the account when signed in (shared by all the account's devices).
+   */
+  function slots(req: Request, userId?: string | null) {
+    const id = identify(req);
+    const day = dayIn(config.timeZone, config.now());
+    const list = [
+      { key: id.vidKey, limit: config.limit },
+      { key: id.ipKey, limit: config.ipLimit },
+      ...(userId ? [{ key: `quota:user:${userId}:${day}`, limit: config.userLimit ?? config.limit }] : []),
+    ];
+    return { id, list };
+  }
+
+  const remaining = (list: { limit: number }[], counts: number[]) =>
+    Math.max(0, Math.min(...list.map((s, i) => s.limit - counts[i])));
 
   return {
     /** Counts one generation against every key, or refuses (and counts nothing) when any is used up. */
-    async reserve(req: Request): Promise<Reservation> {
-      const id = identify(req);
-      const keys = [id.vidKey, id.ipKey];
-      const [vidCount, ipCount] = await Promise.all(keys.map((k) => store.incr(k, KEY_TTL_SECONDS)));
-      const ok = vidCount <= config.limit && ipCount <= config.ipLimit;
-      if (!ok) await Promise.all(keys.map((k) => store.decr(k)));
+    async reserve(req: Request, userId?: string | null): Promise<Reservation> {
+      const { id, list } = slots(req, userId);
+      const counts = await Promise.all(list.map((s) => store.incr(s.key, KEY_TTL_SECONDS)));
+      const ok = list.every((s, i) => counts[i] <= s.limit);
+      if (!ok) await Promise.all(list.map((s) => store.decr(s.key)));
       return {
         ok,
         limit: config.limit,
-        remaining: ok ? remaining(vidCount, ipCount) : 0,
+        remaining: ok ? remaining(list, counts) : 0,
         resetAt: id.resetAt,
         setCookie: id.setCookie,
-        keys: ok ? keys : [],
+        keys: ok ? list.map((s) => s.key) : [],
+        limits: ok ? list.map((s) => s.limit) : [],
       };
     },
 
     /** Gives back a reservation whose generation failed. Returns the state after the refund. */
     async refund(reservation: Reservation): Promise<QuotaState> {
-      const [vidCount, ipCount] = await Promise.all(reservation.keys.map((k) => store.decr(k)));
-      return {
-        ...reservation,
-        remaining: reservation.keys.length ? remaining(vidCount, ipCount) : reservation.remaining,
-      };
+      const counts = await Promise.all(reservation.keys.map((k) => store.decr(k)));
+      const list = reservation.limits.map((limit) => ({ limit }));
+      return { ...reservation, remaining: list.length ? remaining(list, counts) : reservation.remaining };
     },
 
     /** What is left today, without using any. */
-    async peek(req: Request): Promise<QuotaState> {
-      const id = identify(req);
-      const [vidCount, ipCount] = await Promise.all([store.get(id.vidKey), store.get(id.ipKey)]);
-      const left = remaining(vidCount, ipCount);
+    async peek(req: Request, userId?: string | null): Promise<QuotaState> {
+      const { id, list } = slots(req, userId);
+      const counts = await Promise.all(list.map((s) => store.get(s.key)));
+      const left = remaining(list, counts);
       return { ok: left > 0, limit: config.limit, remaining: left, resetAt: id.resetAt, setCookie: id.setCookie };
     },
   };
@@ -250,6 +265,7 @@ export function quotaConfigFromEnv(env: NodeJS.ProcessEnv = process.env): QuotaC
   return {
     limit,
     ipLimit: positiveInt(env.QUOTA_IP_DAILY_LIMIT, 30),
+    userLimit: positiveInt(env.QUOTA_DAILY_LIMIT_USER, limit),
     timeZone: env.QUOTA_TZ || "Asia/Riyadh",
     salt: env.QUOTA_IP_SALT || "scroll-speak-dev-salt",
     now: () => new Date(),
