@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPassage, library } from "@/content";
-import { pickPassage, poolFor, selectionFor } from "@/lib/picker";
+import { pickPassage, poolFor, READERS_SUBTOPIC, selectionFor } from "@/lib/picker";
 
 type Pick = NonNullable<ReturnType<typeof pickPassage>>;
 
@@ -108,5 +108,23 @@ describe("selectionFor", () => {
       topicId: "space",
       subtopicId: null,
     });
+  });
+});
+
+describe("shared passages (ADR-28)", () => {
+  const shared = { id: "00000000-0000-4000-8000-000000000001", topicId: "space", subtopicId: READERS_SUBTOPIC };
+
+  it("join their topic's 'Anything' pool, and form a 'From readers' pool of their own", () => {
+    const all = [...library, shared];
+    expect(poolFor(all, { topicId: "space", subtopicId: null })).toContain(shared.id);
+    expect(poolFor(all, { topicId: "space", subtopicId: READERS_SUBTOPIC })).toEqual([shared.id]);
+    expect(poolFor(all, { topicId: "space", subtopicId: "planets" })).not.toContain(shared.id);
+  });
+
+  it("Next after a generated passage stays in 'From readers' when that was the choice", () => {
+    const ai = { ...getPassage("a-day-longer-than-a-year")!, id: shared.id, subtopicId: undefined, source: "ai" as const };
+    const fromReaders = { topicId: "space", subtopicId: READERS_SUBTOPIC };
+    expect(selectionFor(ai, fromReaders)).toEqual(fromReaders);
+    expect(selectionFor(ai, { topicId: "space", subtopicId: "planets" })).toEqual({ topicId: "space", subtopicId: null });
   });
 });

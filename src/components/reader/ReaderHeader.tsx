@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeftIcon } from "lucide-react";
+import { ChevronLeftIcon, FlagIcon } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
@@ -15,9 +15,11 @@ type Props = {
   aiGenerated: boolean;
   textScale: TextScale;
   onTextScale: (scale: TextScale) => void;
+  /** Generated passages: open the report dialog (ADR-28). */
+  onReport?: () => void;
 };
 
-export function ReaderHeader({ topicName, subtopicName, aiGenerated, textScale, onTextScale }: Props) {
+export function ReaderHeader({ topicName, subtopicName, aiGenerated, textScale, onTextScale, onReport }: Props) {
   const i = TEXT_SCALES.indexOf(textScale);
   const smaller = TEXT_SCALES[i - 1];
   const larger = TEXT_SCALES[i + 1];
@@ -38,12 +40,22 @@ export function ReaderHeader({ topicName, subtopicName, aiGenerated, textScale, 
         {subtopicName && <> · {subtopicName}</>}
       </p>
       {aiGenerated && (
-        <Badge variant="outline" className="border-gold text-gold">
-          AI-generated
+        <Badge variant="outline" className="shrink-0 border-gold text-gold">
+          AI-generated<span className="max-sm:hidden"> · from readers</span>
         </Badge>
       )}
 
       <div className="ml-auto flex items-center gap-2">
+        {aiGenerated && onReport && (
+          <Button
+            variant="ghost"
+            aria-label="Report this passage"
+            onClick={onReport}
+            className={cn(stageButton, "size-11 rounded-full border bg-transparent text-stage-mute hover:text-stage-ink")}
+          >
+            <FlagIcon className="size-[18px]" />
+          </Button>
+        )}
         <div role="group" aria-label="Text size" className="flex overflow-hidden rounded-full border border-stage-line">
           <Button
             variant="ghost"
