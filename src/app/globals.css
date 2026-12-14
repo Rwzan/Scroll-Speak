@@ -68,6 +68,7 @@
   --color-word-ahead: var(--word-ahead);
   --color-word-done: var(--word-done);
   --color-word-now: var(--word-now);
+  --color-word-missed: var(--word-missed);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -119,6 +120,8 @@
   --word-ahead: #a8957d;
   --word-done: #7d6a57;
   --word-now: #1f150e;
+  /* Check me: passed but not heard */
+  --word-missed: #b3261e;
 }
 
 .dark {
@@ -161,6 +164,7 @@
   --word-ahead: #7b6754;
   --word-done: #a8937a;
   --word-now: #fff4dc;
+  --word-missed: #ff8a7a;
 }
 
 :root {

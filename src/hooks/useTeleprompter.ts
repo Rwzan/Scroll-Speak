@@ -17,7 +17,7 @@ type Options = {
   startAt?: number;
   /** Escape key. */
   onExit?: () => void;
-  /** Called END_DELAY_MS after the last line is reached. */
+  /** Called once the last line has had time to be read (engine.endHoldMs, at least END_DELAY_MS). */
   onEnded?: () => void;
   /** Called on every restart (button or R key), before the countdown starts again. */
   onRestart?: () => void;
@@ -75,7 +75,8 @@ export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, 
   const initial = useEffectEvent(() => ({ wpm, startAt }));
   const handleEnd = useEffectEvent(() => {
     setState("ended");
-    if (onEnded) timersRef.current.push(window.setTimeout(onEnded, END_DELAY_MS));
+    const hold = engineRef.current?.endHoldMs() ?? END_DELAY_MS;
+    if (onEnded) timersRef.current.push(window.setTimeout(onEnded, hold));
   });
 
   const startCountdown = useCallback((engine: TeleprompterEngine) => {

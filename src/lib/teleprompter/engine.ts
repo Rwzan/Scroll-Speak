@@ -1,6 +1,7 @@
 import { nearestLine, textYUnderLine, uniqueLineTops, wordState } from "./lines";
 import {
   durationMs,
+  endHoldMs,
   formatClock,
   offsetAt,
   progressAt,
@@ -67,6 +68,13 @@ export class TeleprompterEngine {
 
   get progress() {
     return progressAt(this.elapsed, this.duration);
+  }
+
+  /** How long to hold the last line on the reading line before the end screen. */
+  endHoldMs() {
+    const lastTop = this.lineTops[this.lineTops.length - 1];
+    const onLastLine = lastTop === undefined ? 0 : this.wordTops.filter((t) => t === lastTop).length;
+    return endHoldMs(onLastLine, this.wpm);
   }
 
   /** Reads layout from the DOM. Call after mount, on resize, font load and text-size change. */

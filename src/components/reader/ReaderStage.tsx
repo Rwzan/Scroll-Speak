@@ -7,10 +7,12 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useEffectEvent,
   useState,
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
+import { PointerIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useReadingSpeed, useTextScale } from "@/hooks/useReadingSpeed";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
@@ -22,6 +24,7 @@ import { choosePassage, clearResume, getSelection, openPassage, peekResume, prev
 import type { Passage, VocabEntry } from "@/lib/schemas/passage";
 import { missedWords } from "@/lib/speech/missedWords";
 import { groupByParagraph, speakableWord, speechText, tokenAtChar, tokenize } from "@/lib/teleprompter/tokenize";
+import { markTapTipSeen, useTapTipSeen } from "@/lib/tips";
 import { hasWord } from "@/lib/words";
 import { Countdown } from "./Countdown";
 import { EndScreen } from "./EndScreen";
@@ -38,6 +41,8 @@ type Props = {
   subtopicName?: string;
 };
 
+/** With "Check me" on, how long to wait at the end for the last word to be recognised. */
+const LAST_WORD_GRACE_MS = 3000;
 const WORD_RATE = 0.8;
 const PASSAGE_RATE = 0.95;
 const noSubscribe = () => () => {};
@@ -74,6 +79,11 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
   /** Shown after the last line. */
   const [end, setEnd] = useState<{ saidCount: number; checked: boolean } | null>(null);
   const usedCheckMe = useRef(false);
+  /** "Check me" was used in this reading: words passed without being heard show in red. */
+  const [marking, setMarking] = useState(false);
+  /** The last line was held, but "Check me" hasn't heard the last word yet: give it a moment. */
+  const [awaitingLast, setAwaitingLast] = useState(false);
+  const tipSeen = useTapTipSeen();
 
   // "Continue reading" start point; read once on the client (sessionStorage).
   const [startAt] = useState(() => (typeof window === "undefined" ? 0 : peekResume(passage.id)));
@@ -100,9 +110,13 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
     stopListening();
     resetChecking();
     usedCheckMe.current = false;
+    setMarking(false);
+    setAwaitingLast(false);
   }, [stopListening, resetChecking]);
 
-  const handleEnded = () => {
+  const lastIndex = tokens.length - 1;
+
+  const finishReading = () => {
     const checked = usedCheckMe.current;
     saveCompletion({
       passageId: passage.id,
@@ -113,6 +127,30 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
     });
     setEnd({ saidCount: saidIndices.size, checked });
   };
+  const finishReadingEvent = useEffectEvent(finishReading);
+
+  /**
+   * After the last line has been held long enough to read it. With "Check me"
+   * listening, wait a little longer for the recogniser to catch the last word
+   * (results arrive a moment after the words are said).
+   */
+  const handleEnded = () => {
+    if (checking && !saidIndices.has(lastIndex)) setAwaitingLast(true);
+    else finishReading();
+  };
+
+  useEffect(() => {
+    if (!awaitingLast) return;
+    const heard = saidIndices.has(lastIndex);
+    const id = window.setTimeout(
+      () => {
+        setAwaitingLast(false);
+        finishReadingEvent();
+      },
+      heard ? 0 : LAST_WORD_GRACE_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [awaitingLast, saidIndices, lastIndex]);
 
   const {
     viewportRef,
@@ -156,6 +194,8 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
       setSpokenIndex(-1);
       resetChecking();
       usedCheckMe.current = false;
+      setMarking(false);
+      setAwaitingLast(false);
     },
     [passage.id, getProgress, resetChecking],
   );
@@ -169,6 +209,7 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
     (index: number) => {
       const word = speakableWord(tokens[index]?.text ?? "");
       if (!word) return;
+      markTapTipSeen(); // they found it: no need for the tip again
       pause();
       setListening(false); // a single word replaces "Listen"
       setSpokenIndex(-1);
@@ -205,6 +246,7 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
       stopChecking();
     } else if (startChecking()) {
       usedCheckMe.current = true;
+      setMarking(true);
       toast(SPEECH_MESSAGES.listening);
     }
   };
@@ -270,6 +312,7 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
             paragraphs={paragraphs}
             saidIndices={saidIndices}
             spokenIndex={spokenIndex}
+            markMissed={marking}
             onWordTap={handleWordTap}
           />
           <div
@@ -279,6 +322,24 @@ export function ReaderStage({ passage, topicName, topicColor, subtopicName }: Pr
           />
           {status === "countdown" && <Countdown value={count} />}
         </div>
+
+        {!tipSeen && !end && !checking && (
+          <p
+            role="note"
+            className="absolute top-28 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gold/60 bg-stage-control/95 py-1.5 pr-1.5 pl-4 text-base whitespace-nowrap shadow-[0_8px_24px_-12px_rgb(0_0_0/0.5)]"
+          >
+            <PointerIcon className="size-4 text-gold" aria-hidden="true" />
+            Tap any word to hear it
+            <button
+              type="button"
+              aria-label="Dismiss the tip"
+              onClick={markTapTipSeen}
+              className="grid size-8 place-items-center rounded-full text-stage-mute hover:bg-stage-line/40 hover:text-stage-ink"
+            >
+              <XIcon className="size-4" />
+            </button>
+          </p>
+        )}
 
         {checking && (
           <p className="absolute top-28 right-4 flex items-center gap-2.5 rounded-full border border-stage-line bg-stage-control/90 px-4 py-2 text-base sm:right-6">

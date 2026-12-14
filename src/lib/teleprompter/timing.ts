@@ -16,8 +16,17 @@ export function isWpm(value: unknown): value is Wpm {
 export const COUNTDOWN_FROM = 3;
 export const COUNTDOWN_STEP_MS = 700;
 
-/** Pause between reaching the last line and showing the end screen. */
+/** Shortest pause between reaching the last line and showing the end screen. */
 export const END_DELAY_MS = 900;
+
+/**
+ * How long the last line stays on the reading line before the end screen:
+ * the time to read its words at the chosen speed (the reader reads the line
+ * while it sits on the reading line), and never less than END_DELAY_MS.
+ */
+export function endHoldMs(wordsOnLastLine: number, wpm: number): number {
+  return Math.max(END_DELAY_MS, Math.round((wordsOnLastLine * 60_000) / Math.max(wpm, 1)));
+}
 
 /** The reading line sits at 42% of the viewport height. */
 export const READING_LINE_RATIO = 0.42;
