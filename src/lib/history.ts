@@ -18,13 +18,14 @@ import {
   type ReadingRecord,
 } from "@/lib/progress";
 import type { Passage } from "@/lib/schemas/passage";
+import { parseData, type SyncedData } from "@/lib/sync";
 import { EMPTY_WORDS, removeWord, reviewWord, saveWord, WordList, type NewWord } from "@/lib/words";
 
 /**
  * One API for the reader's history, quiz scores, word list and generated
- * passages (ARCHITECTURE.md §3.7). Today: localStorage, for everyone. Phase 7
- * adds server storage for signed-in users behind these same functions, so
- * components do not change.
+ * passages (ARCHITECTURE.md §3.7). Everything is kept in localStorage; for a
+ * signed-in reader, history and words are also synced with the server
+ * (startSync, ADR-30), so components never need to know.
  */
 
 const historyStore = createLocalStore<History>("ss:history", (raw) => History.parse(raw), EMPTY_HISTORY);
@@ -70,4 +71,74 @@ export function forgetPassage(id: string) {
 /** A curated passage, or one this browser generated. */
 export function lookUpPassage(id: string, mine: MyPassages = passageStore.read()): Passage | undefined {
   return getPassage(id) ?? findPassage(mine, id);
+}
+
+// ── Syncing a signed-in reader's history and words (ADR-30) ─────────────────
+
+const PUSH_DELAY_MS = 1500;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Keeps this browser and the account in step: sends this browser's copy, the
+ * server merges it with what it has (other devices included) and answers
+ * with the result, which replaces the local copy. Runs now, shortly after
+ * every change, and when the tab comes back into view. Returns a stop function.
+ */
+export function startSync(): () => void {
+  let stopped = false;
+  let timer = 0;
+  let applying = false;
+  let inFlight: Promise<void> | null = null;
+
+  const exchange = async () => {
+    const local: SyncedData = { history: historyStore.read(), words: wordStore.read() };
+    const res = await fetch("/api/me/data", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(local),
+    });
+    const merged = res.ok ? parseData(await res.json()) : null;
+    if (!merged || stopped) return;
+    applying = true; // our own writes are not new changes to send
+    try {
+      if (!same(merged.history, historyStore.read())) historyStore.write(merged.history);
+      if (!same(merged.words, wordStore.read())) wordStore.write(merged.words);
+    } finally {
+      applying = false;
+    }
+  };
+
+  const sync = () => {
+    if (stopped) return;
+    // One at a time; a change during a sync is sent by the next one.
+    inFlight = (inFlight ?? Promise.resolve())
+      .then(exchange)
+      .catch(() => {}) // offline: the next change or visit retries
+      .finally(() => (inFlight = null));
+  };
+  const soon = () => {
+    if (applying || stopped) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(sync, PUSH_DELAY_MS);
+  };
+  const onVisible = () => {
+    if (document.visibilityState === "visible") sync();
+  };
+
+  const unsubscribe = [historyStore.subscribe(soon), wordStore.subscribe(soon)];
+  document.addEventListener("visibilitychange", onVisible);
+  sync();
+
+  return () => {
+    stopped = true;
+    window.clearTimeout(timer);
+    unsubscribe.forEach((u) => u());
+    document.removeEventListener("visibilitychange", onVisible);
+  };
+}
+
+/** After signing out or deleting the account: the account's copy leaves this browser. */
+export function clearSyncedData() {
+  historyStore.write(EMPTY_HISTORY);
+  wordStore.write(EMPTY_WORDS);
 }

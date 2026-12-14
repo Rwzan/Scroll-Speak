@@ -3,6 +3,7 @@
 import { ArrowRightIcon, BookmarkCheckIcon, BookmarkPlusIcon, FeatherIcon, LibraryIcon, RotateCcwIcon, Volume2Icon } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
+import { SaveNudge } from "@/components/account/SaveNudge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { ComprehensionQuestion, VocabEntry } from "@/lib/schemas/passage";
 import { cn } from "@/lib/utils";
@@ -153,6 +154,7 @@ export function EndScreen(props: Props) {
             <LibraryIcon className="size-4" /> Back to the library
           </Button>
         </div>
+        <SaveNudge />
         <p className="text-center text-base text-stage-mute">
           Saved words go to{" "}
           <Link href="/words" className="text-burgundy underline-offset-4 hover:underline dark:text-gold-soft">

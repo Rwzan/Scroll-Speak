@@ -21,12 +21,22 @@ export const SavedWord = z.object({
   /** ISO time the word is next due for review. */
   dueAt: z.string(),
   reviews: z.number().int().min(0),
+  /** Last saved or reviewed (sync: the newer copy of a word wins). Older lists don't have it. */
+  updatedAt: z.string().optional(),
 });
 
-export const WordList = z.object({ v: z.literal(1), words: z.array(SavedWord) });
+/** A word removed on purpose, so syncing doesn't bring it back from another device (ADR-30). */
+export const RemovedWord = z.object({ term: z.string(), at: z.string() });
+
+export const WordList = z.object({
+  v: z.literal(1),
+  words: z.array(SavedWord),
+  removed: z.array(RemovedWord).optional(),
+});
 
 export type SavedWord = z.infer<typeof SavedWord>;
 export type WordList = z.infer<typeof WordList>;
+export type RemovedWord = z.infer<typeof RemovedWord>;
 
 export const EMPTY_WORDS: WordList = { v: 1, words: [] };
 
@@ -34,7 +44,11 @@ export const EMPTY_WORDS: WordList = { v: 1, words: [] };
 export const BOX_INTERVAL_DAYS = [0, 1, 3, 7, 14] as const;
 export const MAX_BOX = 5;
 
-const sameTerm = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Removal records kept for syncing; the oldest are dropped first. */
+export const MAX_REMOVED = 300;
+
+export const termKey = (term: string) => term.trim().toLowerCase();
+const sameTerm = (a: string, b: string) => termKey(a) === termKey(b);
 
 export function hasWord(list: WordList, term: string): boolean {
   return list.words.some((w) => sameTerm(w.term, term));
@@ -46,14 +60,18 @@ export type NewWord = Pick<SavedWord, "term" | "definition" | "arabic" | "passag
 export function saveWord(list: WordList, word: NewWord, now: Date): WordList {
   if (hasWord(list, word.term)) return list;
   const iso = now.toISOString();
+  const removed = list.removed?.filter((r) => !sameTerm(r.term, word.term));
   return {
     ...list,
-    words: [...list.words, { ...word, term: word.term.trim(), savedAt: iso, box: 1, dueAt: iso, reviews: 0 }],
+    words: [...list.words, { ...word, term: word.term.trim(), savedAt: iso, box: 1, dueAt: iso, reviews: 0, updatedAt: iso }],
+    ...(removed ? { removed } : {}),
   };
 }
 
-export function removeWord(list: WordList, term: string): WordList {
-  return { ...list, words: list.words.filter((w) => !sameTerm(w.term, term)) };
+export function removeWord(list: WordList, term: string, now: Date = new Date()): WordList {
+  if (!hasWord(list, term)) return list;
+  const removed = [...(list.removed ?? []).filter((r) => !sameTerm(r.term, term)), { term: termKey(term), at: now.toISOString() }];
+  return { ...list, words: list.words.filter((w) => !sameTerm(w.term, term)), removed: removed.slice(-MAX_REMOVED) };
 }
 
 /** Words due for review now, the longest-waiting first. */
@@ -71,7 +89,7 @@ export function reviewWord(list: WordList, term: string, knew: boolean, now: Dat
       const box = knew ? Math.min(w.box + 1, MAX_BOX) : 1;
       const due = new Date(now);
       due.setDate(due.getDate() + BOX_INTERVAL_DAYS[box - 1]);
-      return { ...w, box, dueAt: due.toISOString(), reviews: w.reviews + 1 };
+      return { ...w, box, dueAt: due.toISOString(), reviews: w.reviews + 1, updatedAt: now.toISOString() };
     }),
   };
 }
