@@ -4,6 +4,8 @@ import { nearestLine, textYUnderLine, uniqueLineTops, wordState } from "@/lib/te
 import {
   DEFAULT_WPM,
   durationMs,
+  END_DELAY_MS,
+  endHoldMs,
   formatClock,
   isTextScale,
   isWpm,
@@ -122,6 +124,18 @@ describe("timing", () => {
 
   it("never scrolls a zero distance (single-line text)", () => {
     expect(scrollLayout(300, 50, 50, 60).distance).toBe(1);
+  });
+});
+
+describe("endHoldMs: the last line stays long enough to read it", () => {
+  it("is the time to read the last line's words at the chosen speed", () => {
+    expect(endHoldMs(7, 140)).toBe(3000);
+    expect(endHoldMs(7, 110)).toBeGreaterThan(endHoldMs(7, 170)); // slower speed, longer hold
+  });
+
+  it("never drops below the short end pause", () => {
+    expect(endHoldMs(1, 170)).toBe(END_DELAY_MS);
+    expect(endHoldMs(0, 140)).toBe(END_DELAY_MS);
   });
 });
 

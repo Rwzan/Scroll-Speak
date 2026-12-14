@@ -14,8 +14,11 @@ async function readToTheEnd(page: Page, beforeEnd?: () => Promise<void>) {
   await waitForReader(page);
   await page.clock.runFor(2100); // countdown
   await beforeEnd?.();
-  await page.clock.runFor(60_000); // the whole passage, and the short pause after it
+  await page.clock.runFor(60_000); // the whole passage, and the hold on the last line
   await expect(stage(page)).toHaveAttribute("data-status", "ended");
+  // With Check me on, the reader may wait a little longer for the last word (ADR-27):
+  // that timer starts after a render, so keep the clock moving until the screen shows.
+  for (let i = 0; i < 20 && !(await endScreen(page).isVisible()); i++) await page.clock.runFor(500);
   await expect(endScreen(page)).toBeVisible();
 }
 
