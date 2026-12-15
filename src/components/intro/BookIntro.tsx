@@ -280,7 +280,7 @@ export function BookIntro() {
         </div>
       </div>
 
-      <button type="button" className={styles.skip} onClick={() => finishRef.current()} aria-label="Skip the intro">
+      <button type="button" className={styles.skip} onClick={() => finishRef.current()} aria-label="Enter: skip the intro">
         Enter ›
       </button>
     </div>

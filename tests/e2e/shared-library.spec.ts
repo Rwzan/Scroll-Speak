@@ -60,9 +60,9 @@ test("passages from readers appear in their topic, open, and can be reported", a
   await gotoReady(page, "/");
 
   await expect(page.getByText(/32 passages · 1 from readers · 0 read/)).toBeVisible();
-  const nature = page.getByRole("button", { name: /^Nature & Animals: .*Plus 1 from readers\.$/ });
+  const nature = page.getByRole("button", { name: /^Nature & Animals .*\+1 from readers/ });
   await expect(nature).toContainText("+1 from readers");
-  await expect(page.getByRole("button", { name: /^Space: / })).not.toContainText("from readers");
+  await expect(page.getByRole("button", { name: /^Space / })).not.toContainText("from readers");
 
   await nature.click();
   const sheet = page.getByRole("dialog", { name: "Nature & Animals" });
@@ -87,7 +87,7 @@ test("passages from readers appear in their topic, open, and can be reported", a
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ss:reported") ?? "[]"))).toEqual([ID]);
   await gotoReady(page, "/");
   await expect(page.getByText(/32 passages · 0 read/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Nature & Animals: / })).not.toContainText("from readers");
+  await expect(page.getByRole("button", { name: /^Nature & Animals / })).not.toContainText("from readers");
 });
 
 test("curated passages have no report button", async ({ page }) => {
@@ -101,6 +101,6 @@ test("without a database the library looks as before", async ({ page }) => {
   await page.route("**/api/library", (route) => route.fulfill({ json: { passages: [] } }));
   await gotoReady(page, "/");
   await expect(page.getByText("8 topics · 32 passages · 0 read")).toBeVisible();
-  await page.getByRole("button", { name: /^Space: / }).click();
+  await page.getByRole("button", { name: /^Space / }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: /From readers/ })).toHaveCount(0);
 });

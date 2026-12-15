@@ -52,7 +52,7 @@ export function MyWords() {
         <div className="page-frame rounded-lg border border-border bg-card p-8 text-center text-lg">
           Save words from the end of a passage (the bookmark on each card), or words that “Check me” didn’t catch.
           They will wait here for you to review.{" "}
-          <Link href="/" className="text-primary underline-offset-4 hover:underline">
+          <Link href="/" className="text-primary underline underline-offset-4">
             Go to the library
           </Link>
           .

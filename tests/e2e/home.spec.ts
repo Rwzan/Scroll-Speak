@@ -12,7 +12,7 @@ test.describe("book intro", () => {
   test("plays on a page load and can be skipped", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("intro")).toBeVisible();
-    await page.getByRole("button", { name: "Skip the intro" }).click();
+    await page.getByRole("button", { name: "Enter: skip the intro" }).click();
     await expect(page.getByTestId("intro")).toHaveCount(0);
     await expect(libraryHeading(page)).toBeVisible();
   });
@@ -36,13 +36,13 @@ test.describe("book intro", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await expect(page.getByTestId("intro")).toHaveCount(0);
-    await page.getByRole("button", { name: /^Space:/ }).click(); // nothing covers the page
+    await page.getByRole("button", { name: /^Space Planets/ }).click(); // nothing covers the page
     await expect(sheet(page)).toBeVisible();
   });
 
   test("does not play again when coming back from a passage", async ({ page }) => {
     await gotoReady(page, "/");
-    await page.getByRole("button", { name: "Skip the intro" }).click();
+    await page.getByRole("button", { name: "Enter: skip the intro" }).click();
     await page.getByRole("button", { name: "Surprise me" }).first().click();
     await expect(page).toHaveURL(/\/read\//);
     await stage(page).getByRole("link", { name: "Back to the library" }).click();
@@ -60,17 +60,17 @@ test.describe("library", () => {
     await expect(page.getByRole("heading", { name: "Choose a subject, or let us surprise you" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "THIS WEEK" })).toBeVisible();
     await expect(page.getByText("Finish a passage to start a streak")).toBeVisible();
-    await expect(page.getByLabel("No reading streak yet")).toBeVisible();
+    await expect(page.getByRole("link", { name: "0-day streak (your progress)" })).toBeVisible();
     await expect(page.getByText("8 topics · 32 passages · 0 read")).toBeVisible();
     for (const name of ["Space", "Human Body", "History", "Psychology", "Nature & Animals", "Business & Money", "Language & Culture", "Technology"]) {
-      await expect(page.getByRole("button", { name: new RegExp(`^${name.replace("&", "\\&")}:.*Not started\\.$`) })).toBeVisible();
+      await expect(page.getByRole("button", { name: new RegExp(`^${name.replace("&", "\\&")} .*Not started$`) })).toBeVisible();
     }
     await expect(page.getByText("الطلاقة ثمرةُ القراءة المتصلة والممارسة اليومية")).toBeVisible();
   });
 
   test("a topic opens its subtopics, which open a passage from that subtopic", async ({ page }) => {
     await gotoReady(page, "/");
-    await page.getByRole("button", { name: /^Space:/ }).click();
+    await page.getByRole("button", { name: /^Space Planets/ }).click();
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page).getByRole("heading", { name: "Space" })).toBeVisible();
     await expect(sheet(page).getByRole("button", { name: "Anything in Space 0 of 4 read" })).toBeFocused();
@@ -83,7 +83,7 @@ test.describe("library", () => {
 
   test("the sheet closes with ×, Escape and a click outside", async ({ page }) => {
     await gotoReady(page, "/");
-    const space = page.getByRole("button", { name: /^Space:/ });
+    const space = page.getByRole("button", { name: /^Space Planets/ });
 
     await space.click();
     await sheet(page).getByRole("button", { name: "Close" }).click();
@@ -111,7 +111,7 @@ test.describe("library", () => {
 
   test("Next stays in the chosen subtopic and does not repeat until all were read", async ({ page }) => {
     await gotoReady(page, "/");
-    await page.getByRole("button", { name: /^Space:/ }).click();
+    await page.getByRole("button", { name: /^Space Planets/ }).click();
     await sheet(page).getByRole("button", { name: "Planets 0 of 2 read" }).click();
     await expect(page).toHaveURL(/\/read\//);
     const first = passageId(page);

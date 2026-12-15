@@ -97,12 +97,13 @@ export function SiteHeader() {
             <Link
               href="/account"
               className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-base hover:border-gold sm:gap-2 sm:px-3.5"
-              aria-label={days > 0 ? `${days}-day reading streak: your progress` : "No reading streak yet: your progress"}
             >
               <FlameIcon className={cn("size-[18px]", days > 0 ? "fill-gold/30 text-gold" : "text-muted-foreground")} aria-hidden="true" />
-              <span aria-hidden="true">
+              {/* Named by its text ("3-day streak (your progress)"), so voice control can say what it shows. */}
+              <span>
                 <b className="font-semibold">{days}</b>
-                <span className="max-lg:hidden">-day streak</span>
+                <span className="max-lg:sr-only">-day streak</span>
+                <span className="sr-only">(your progress)</span>
               </span>
             </Link>
             <ThemeToggle />
