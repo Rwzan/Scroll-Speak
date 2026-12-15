@@ -13,11 +13,11 @@ for (const path of ["/", "/generate", "/words"]) {
   });
 }
 
-test("the bottom tab bar shows the three links and the current page", async ({ page }) => {
+test("the bottom tab bar shows the four links and the current page", async ({ page }) => {
   await gotoReady(page, "/");
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav).toHaveCount(1); // the header links are hidden on phones
-  await expect(nav.getByRole("link")).toHaveText(["Library", "Write", "My words"]);
+  await expect(nav.getByRole("link")).toHaveText(["Library", "Write", "My words", "Progress"]);
   await expect(nav.getByRole("link", { name: "Library" })).toHaveAttribute("aria-current", "page");
 
   const box = (await nav.boundingBox())!;

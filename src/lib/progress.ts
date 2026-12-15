@@ -158,3 +158,78 @@ export function weekTotals(history: History, today: Date): { passages: number; w
   const thisWeek = history.readings.filter((r) => days.has(dayKey(new Date(r.completedAt))));
   return { passages: thisWeek.length, wordsSaid: thisWeek.reduce((n, r) => n + r.saidCount, 0) };
 }
+
+// ── The /account page: totals, the longest streak and the reading calendar ──
+
+/** The longest run of consecutive reading days ever. */
+export function longestStreak(history: History): number {
+  const days = [...activeDays(history)].sort();
+  let best = 0;
+  let run = 0;
+  let previous: string | null = null;
+  for (const day of days) {
+    const [y, m, d] = day.split("-").map(Number);
+    const yesterday = dayKey(addDays(new Date(y, m - 1, d), -1));
+    run = previous === yesterday ? run + 1 : 1;
+    best = Math.max(best, run);
+    previous = day;
+  }
+  return best;
+}
+
+export type Totals = {
+  /** Passages finished, counting a re-read again. */
+  readings: number;
+  /** Different passages finished. */
+  passages: number;
+  wordsSaid: number;
+  /** Days with at least one finished passage. */
+  days: number;
+};
+
+export function totals(history: History): Totals {
+  return {
+    readings: history.readings.length,
+    passages: readPassageIds(history).size,
+    wordsSaid: history.readings.reduce((n, r) => n + r.saidCount, 0),
+    days: activeDays(history).size,
+  };
+}
+
+export type CalendarDay = { date: string; count: number; isFuture: boolean };
+
+/**
+ * The last `weeks` weeks as columns of seven days, Monday first, ending with
+ * this week: how many passages were finished each day.
+ */
+export function readingCalendar(history: History, today: Date, weeks = 12): CalendarDay[][] {
+  const counts = new Map<string, number>();
+  for (const r of history.readings) {
+    const key = dayKey(new Date(r.completedAt));
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const todayKey = dayKey(today);
+  const monday = addDays(today, -((today.getDay() + 6) % 7));
+  const first = addDays(monday, -7 * (weeks - 1));
+  return Array.from({ length: weeks }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => {
+      const date = dayKey(addDays(first, w * 7 + d));
+      return { date, count: counts.get(date) ?? 0, isFuture: date > todayKey };
+    }),
+  );
+}
+
+export type DayOfReadings = { date: string; readings: ReadingRecord[] };
+
+/** Readings newest first, grouped by the reader's local day. */
+export function readingsByDay(history: History): DayOfReadings[] {
+  const groups: DayOfReadings[] = [];
+  const newest = [...history.readings].sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+  for (const r of newest) {
+    const date = dayKey(new Date(r.completedAt));
+    const last = groups.at(-1);
+    if (last?.date === date) last.readings.push(r);
+    else groups.push({ date, readings: [r] });
+  }
+  return groups;
+}

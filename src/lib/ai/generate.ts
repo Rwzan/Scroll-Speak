@@ -1,12 +1,29 @@
 import "server-only";
-import { APICallError, generateText, Output, RetryError, type LanguageModel } from "ai";
+import { APICallError, generateText, Output, RetryError, streamText, type LanguageModel } from "ai";
 import { GeneratedPassage, Passage, type GenerateRequest } from "@/lib/schemas/passage";
 import { buildPrompt, SYSTEM_PROMPT } from "./prompts";
 import { validatePassage } from "./validatePassage";
 
+/** What the model has written so far, for the "writing" screen (Phase 8). */
+export type Preview = { title?: string; subject?: string };
+
 export type GenerateResult =
   | { ok: true; passage: Passage; attempts: number; model: string }
   | { ok: false; error: "generation_failed" | "generation_invalid"; attempts: number };
+
+const outputSpec = Output.object({ schema: GeneratedPassage });
+
+/** One model call, the same for generateText and streamText. */
+type ModelCall = {
+  model: LanguageModel;
+  system: string;
+  prompt: string;
+  temperature: number;
+  maxRetries: number;
+  timeout: { totalMs: number };
+  abortSignal?: AbortSignal;
+  providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } };
+};
 
 const ATTEMPTS = 2;
 /** Longest one model call may take. */
@@ -28,7 +45,13 @@ const MIN_CALL_MS = 3_000;
 export async function generatePassage(
   input: GenerateRequest,
   models: LanguageModel | LanguageModel[],
-  options: { signal?: AbortSignal; newId?: () => string; now?: () => number } = {},
+  options: {
+    signal?: AbortSignal;
+    newId?: () => string;
+    now?: () => number;
+    /** Streams the call and reports the title and subject as they arrive. */
+    onPreview?: (preview: Preview) => void;
+  } = {},
 ): Promise<GenerateResult> {
   const list = Array.isArray(models) ? models : [models];
   const newId = options.newId ?? (() => crypto.randomUUID());
@@ -46,9 +69,8 @@ export async function generatePassage(
       if (options.signal?.aborted || left < MIN_CALL_MS) return { ok: false, error: lastError, attempts: attempt };
       const model = list[current];
       try {
-        const { output } = await generateText({
+        const call: ModelCall = {
           model,
-          output: Output.object({ schema: GeneratedPassage }),
           system: SYSTEM_PROMPT,
           prompt: buildPrompt(input, problems),
           temperature: 0.8,
@@ -57,7 +79,10 @@ export async function generatePassage(
           timeout: { totalMs: Math.min(CALL_TIMEOUT_MS, left) },
           abortSignal: options.signal,
           providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
-        });
+        };
+        const output = options.onPreview
+          ? await streamPassage(call, options.onPreview)
+          : (await generateText({ ...call, output: outputSpec })).output;
         problems = validatePassage(output, input.length);
         if (problems.length === 0) {
           const passage = Passage.parse({ ...output, id: newId(), topicId: input.topicId, source: "ai" });
@@ -85,6 +110,42 @@ export async function generatePassage(
   }
   return { ok: false, error: lastError, attempts: ATTEMPTS };
 }
+
+/**
+ * streamText for one call: reports the title and subject once each is
+ * complete (a field is complete once a later one has started, in whatever
+ * order the model writes them), then
+ * resolves to the whole object. Errors are rethrown as they came, so the
+ * fallback sees the same errors as with generateText.
+ */
+async function streamPassage(
+  call: ModelCall,
+  onPreview: (preview: Preview) => void,
+): Promise<GeneratedPassage> {
+  let failure: unknown = null;
+  const result = streamText({ ...call, output: outputSpec, onError: ({ error }) => void (failure ??= error) });
+  let sent: Preview = {};
+  for await (const partial of result.partialOutputStream) {
+    const p = (partial ?? {}) as Partial<GeneratedPassage>;
+    const keys = Object.keys(p);
+    const done = (key: keyof GeneratedPassage) => keys.includes(key) && keys.at(-1) !== key;
+    const next: Preview = {
+      title: done("title") ? p.title : sent.title,
+      subject: done("subject") ? p.subject : sent.subject,
+    };
+    if (next.title !== sent.title || next.subject !== sent.subject) {
+      sent = next;
+      onPreview(next);
+    }
+  }
+  if (failure) throw failure;
+  try {
+    return await result.output;
+  } catch (error) {
+    throw failure ?? error;
+  }
+}
+
 
 /** The model is busy or down rather than the request being wrong: worth trying another model. */
 export function isUnavailable(error: unknown): boolean {

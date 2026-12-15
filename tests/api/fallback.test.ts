@@ -35,6 +35,22 @@ describe("fallback model", () => {
     expect(fallback.doGenerateCalls).toHaveLength(1);
   });
 
+  it("streamed (Phase 8): an overloaded primary still hands over, and a bad request does not", async () => {
+    const previews: unknown[] = [];
+    const primary = scriptedModel(overloaded());
+    const fallback = scriptedModel(goodPassage());
+    const result = await generatePassage(INPUT, [primary, fallback], { onPreview: (p) => previews.push(p) });
+    expect(result).toMatchObject({ ok: true, attempts: 1 });
+    expect(primary.doStreamCalls).toHaveLength(1);
+    expect(fallback.doStreamCalls).toHaveLength(1);
+    expect(previews.length).toBeGreaterThan(0);
+
+    const refused = scriptedModel(badRequest());
+    const unused = scriptedModel(goodPassage());
+    expect(await generatePassage(INPUT, [refused, unused], { onPreview: () => {} })).toMatchObject({ ok: false });
+    expect(unused.doStreamCalls).toHaveLength(0);
+  });
+
   it("after switching, the second attempt stays on the fallback", async () => {
     const tooShort = { ...goodPassage(), paragraphs: ["Too short to use, though people admire blossoms that drift as a reminder."] };
     const primary = scriptedModel(overloaded());

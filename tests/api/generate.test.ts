@@ -231,3 +231,54 @@ describe("GET /api/passages/quota", () => {
     expect(res.headers.get("set-cookie")).toMatch(/^ss_vid=/);
   });
 });
+
+describe("streamed (Accept: application/x-ndjson, Phase 8)", () => {
+  const streamRequest = (body: unknown) => {
+    const req = request(body);
+    const headers = new Headers(req.headers);
+    headers.set("accept", "application/x-ndjson");
+    return new Request(req.url, { method: "POST", headers, body: JSON.stringify(body) });
+  };
+  const lines = async (res: Response) =>
+    (await res.text())
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+
+  it("sends the title, then the subject, then the passage", async () => {
+    const { POST, model } = handler(goodPassage());
+    const res = await POST(streamRequest(VALID));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/x-ndjson");
+    expect(res.headers.get("x-quota-remaining")).toBe("9");
+    const events = await lines(res);
+    expect(model.doStreamCalls).toHaveLength(1);
+
+    const previews = events.filter((e) => e.type === "preview");
+    expect(previews[0]).toEqual({ type: "preview", title: "Picnics under the blossoms" }); // never half a title
+    expect(previews.at(-1)).toEqual({
+      type: "preview",
+      title: "Picnics under the blossoms",
+      subject: "Hanami, cherry blossom viewing in Japan",
+    });
+    const last = events.at(-1);
+    expect(last.type).toBe("passage");
+    expect(Passage.parse(last.passage)).toMatchObject({ id: "3f2a8c1e-1b2c-4d5e-8f90-123456789abc", source: "ai" });
+    expect(last.shared).toBe(false);
+  });
+
+  it("retries an unusable passage, and ends with an error and the refund if both fail", async () => {
+    const { POST, model } = handler({ ...goodPassage(), vocabulary: [] }, "not json");
+    const res = await POST(streamRequest(VALID));
+    const events = await lines(res);
+    expect(model.doStreamCalls).toHaveLength(2);
+    expect(events.at(-1)).toEqual({ type: "error", error: "generation_failed", remaining: 10 });
+  });
+
+  it("answers errors before writing as plain JSON", async () => {
+    const { POST } = handler(goodPassage());
+    const res = await POST(streamRequest({ ...VALID, topicId: "nope" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("invalid_request");
+  });
+});

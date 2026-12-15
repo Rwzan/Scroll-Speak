@@ -6,7 +6,7 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isTopicId, topicIconShapes, topics, type TopicId } from "@/content";
-import { useGeneratePassage, type GenerateProblem, type Quota } from "@/hooks/useGeneratePassage";
+import { useGeneratePassage, type GenerateProblem, type Quota, type WritingPreview } from "@/hooks/useGeneratePassage";
 import { LENGTHS } from "@/lib/ai/lengths";
 import { keepPassage } from "@/lib/history";
 import { choosePassage } from "@/lib/reading-session";
@@ -65,7 +65,7 @@ export function GenerateForm() {
     }
   };
 
-  if (state.status === "writing") return <Writing />;
+  if (state.status === "writing") return <Writing preview={state.preview} />;
 
   const outOfPassages = (quota && quota.remaining <= 0) || (state.status === "error" && state.problem === "daily_limit");
   if (outOfPassages) {
@@ -206,7 +206,8 @@ function QuotaLine({ quota }: { quota: Quota | null }) {
   );
 }
 
-function Writing() {
+/** While the passage is written: the title and subject appear as soon as the model has them (Phase 8). */
+function Writing({ preview }: { preview?: WritingPreview }) {
   return (
     <div
       role="status"
@@ -217,8 +218,22 @@ function Writing() {
         <FeatherIcon className="size-5 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
         The scribe is writing your passage…
       </p>
+      {preview?.title && (
+        <div className="flex flex-col gap-1 animate-in fade-in duration-500 motion-reduce:animate-none">
+          <p className="font-serif text-[clamp(24px,3.4vw,32px)] leading-tight font-semibold">
+            <span className="sr-only">Title: </span>
+            {preview.title}
+          </p>
+          {preview.subject && (
+            <p className="font-serif text-lg text-muted-foreground italic">
+              <span className="sr-only">About: </span>
+              {preview.subject}
+            </p>
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-3" aria-hidden="true">
-        <Skeleton className="h-7 w-2/3 bg-muted" />
+        {!preview?.title && <Skeleton className="h-7 w-2/3 bg-muted" />}
         {[100, 96, 99, 92, 97, 60].map((w, i) => (
           <Skeleton key={i} className="h-4 bg-muted" style={{ width: `${w}%` }} />
         ))}

@@ -2,7 +2,7 @@
 
 This document is the plan, and now the record, of the move from one static `index.html` to a full-stack, AI-powered Next.js app.
 
-**Status:** Phases 0–6 are built, and Phase 7 mostly: the shared library (ADR-28) and optional Google accounts with synced history and words (ADR-29, ADR-30). Still open from Phase 7: email sign-in links (they need a domain of our own to send from) and a `/account` page with reading history. Deliberate deviations from the original plan are recorded as ADRs in §8.
+**Status:** Phases 0–8 are built: the shared library (ADR-28), optional Google accounts with synced history and words (ADR-29, ADR-30), the Progress page (`/account`, ADR-31) and the streamed preview while a passage is written (ADR-32). Not built (ADR-33): email sign-in links and word translation (the owner's decision), and a cache for identical generate requests. Deliberate deviations from the original plan are recorded as ADRs in §8.
 
 **Target stack:** Next.js (App Router) · TypeScript (strict) · Tailwind CSS · shadcn/ui · Vercel AI SDK (`ai`) · Google Gemini (`gemini-3.8-flash`) via `@ai-sdk/google` · Zod · Auth.js (optional sign-in) · Postgres + Drizzle ORM · Upstash Redis (quota) · Vitest + Playwright.
 
@@ -68,7 +68,7 @@ scroll-speak/
 │   │   ├── generate/page.tsx        # "Write a new passage": form, quota, your passages → reading stage
 │   │   ├── signin/page.tsx          # Sign in with Google, or continue without an account (?next= stays on this site)
 │   │   ├── privacy/page.tsx         # What is stored, with and without an account
-│   │   ├── account/page.tsx         # History, scores (account deletion is in the account menu)          [later]
+│   │   ├── account/page.tsx         # Progress: streaks, totals, calendar, topics, history; the account (ADR-31)
 │   │   └── api/
 │   │       ├── auth/[...all]/route.ts # Better Auth: Google sign-in, callback, session, sign out (404 when off)
 │   │       ├── me/route.ts           # GET { enabled, user } · DELETE: delete my account and its data
@@ -117,7 +117,7 @@ scroll-speak/
 │   │   ├── generate/
 │   │   │   ├── GenerateForm.tsx     # Topic, angle, region, length; quota line, writing, errors, limit card
 │   │   │   └── MyPassagesList.tsx   # "Your passages": open again or remove
-│   │   └── account/                 # UserMenu (sign in / avatar menu / delete), SignInCard, SaveNudge, AccountSync
+│   │   └── account/                 # UserMenu, AccountActions (avatar, sign out, delete), ProgressOverview, SignInCard, SaveNudge, AccountSync
 │   │
 │   ├── hooks/
 │   │   ├── useTeleprompter.ts       # Engine + status (idle…ended), countdown, seek, keyboard (§3.3)
@@ -197,7 +197,7 @@ scroll-speak/
 
 `POST /api/passages/generate` → `src/app/api/passages/generate/route.ts`
 
-The response is **not streamed** in v1. The teleprompter has to measure the full text before it can work out line positions and duration, so a partial passage cannot start scrolling. One complete, validated JSON response is simpler and makes the reader behave predictably. While waiting, the UI shows a skeleton "the scribe is writing…" state. Streaming a preview with `streamObject` is an optional later improvement (Phase 8).
+The passage itself is never read before it is complete: the teleprompter has to measure the full text before it can work out line positions and duration, so a partial passage cannot start scrolling. By default the answer is one complete, validated JSON response. Since Phase 8 the form asks for a stream (`Accept: application/x-ndjson`): the title and subject are sent as soon as the model has written them, shown on the "the scribe is writing…" card, and the validated passage follows (ADR-32).
 
 ### 2.2 Shared schema (`src/lib/schemas/passage.ts`)
 
@@ -547,6 +547,8 @@ After that, `lib/history.ts` writes to the server while the user is signed in an
 - **`SaveNudge`:** shown on the end screen of a generated passage, for anonymous users only: "Sign in to save this to your library." It can be dismissed and appears at most once per session.
 - **`/account`:** reading history, saved passages and quiz scores, plus **"Delete my account and data"** with a confirmation step.
 
+> As built (ADR-31): `/account` is **Progress**, a tab for everyone, signed in or not. The avatar menu has *Progress & account* and *Sign out*; deleting the account is on the page.
+
 ### 4.7 Security and privacy
 
 - **What is stored from Google:** only name, email and avatar.
@@ -622,9 +624,9 @@ Each phase ends with something that can be checked on its own. Don't start the n
   - A test shows that user A cannot read or change user B's data.
 
 ### Phase 8: Improvements (optional, in order of value)
-- Use `streamObject` to preview the title and subject while generating.
-- Cache identical requests (`topic + subject + region + length`) to save tokens. A cached result costs nothing, but it still counts against the user's 10, which keeps the limit easy to understand.
-- Add reading streaks and a score summary on `/account`.
+- ✅ Preview the title and subject while generating (ADR-32).
+- ✖ Cache identical requests (`topic + subject + region + length`) to save tokens. Not built (ADR-33).
+- ✅ Reading streaks and a score summary on `/account` (ADR-31).
 
 ### Phase 9: Ship
 - Deploy to Vercel with every variable in §6 set. In Google Cloud, set up the OAuth consent screen and add the production redirect URI (`https://<domain>/api/auth/callback/google`). Verify the sending domain in Resend.
@@ -706,4 +708,7 @@ Deliberate deviations from the original plan, and decisions the plan didn't cove
 | **ADR-28** | **A shared library, ahead of accounts.** Every generated passage is stored in Postgres (Neon, Drizzle) and offered to every reader in its topic: in "Anything in <topic>" and in a "From readers (AI-generated)" group, labelled "AI-generated · from readers" in the reader. `/read/{uuid}` loads it on any device, falling back to the browser's copy. Passages appear at once; a Report button (four reasons) hides one for the reporter at once and for everyone after reports from 3 different networks (hashed IPs, one each). Migrations run in the build (`scripts/migrate.ts`). Without a database everything works as before. Tests use PGlite with the real migrations. | The owner's decision: generated passages should grow the library for everyone, without waiting for review. Hiding after several independent reports keeps one person from removing a passage alone, while letting readers remove a bad one quickly. Moving the database ahead of sign-in lets accounts (Phase 7) build on it. |
 | **ADR-29** | **Better Auth instead of Auth.js**, Google only for now. Sessions in Postgres (60 days). Sign-in turns on only when `DATABASE_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are all set; otherwise the site works exactly as without accounts. The browser learns whether accounts are on, and who is signed in, from `GET /api/me`. Deleting the account is our own `DELETE /api/me` (one row; everything else cascades; owned passages keep `ownerId = null`). With an account, the daily limit also counts per account (`quota:user:{id}:{day}`), shared by all its devices. | In December 2026 Auth.js v5 (`next-auth`) is still a beta last released in July, and the Auth.js project has joined Better Auth, which is stable (1.7), maintained, and supports Next 16, Drizzle 0.45 and Vitest 5. Email sign-in links need a domain of our own to send from (Resend can't send from `vercel.app`), so they wait. Better Auth's built-in delete needs a fresh session or a verification email; one checked database delete is simpler and does the same. |
 | **ADR-30** | **Syncing is one merged document per user** (`user_data`: the same Zod-checked `History` and `WordList` the browser keeps), not the planned `readings` / `user_prefs` tables. The browser sends its copy (at sign-in, 1.5 s after a change, when the tab is shown again); the server merges it with what it has and returns the result. Readings are the union; a word's latest change wins, and a removal leaves a dated record so another device's older copy doesn't bring it back. Signing out clears this browser's copy (it is safe on the server). Speed and text size stay per device. | The browser already keeps these documents and the reader works offline from them; merging on the server means two devices never overwrite each other, whatever order they sync in. One row per user is enough for a capped history (1,000 readings) and a word list. The first sign-in brings what was read anonymously into the account, so the one-time import (§4.5) needs no separate step. |
+| **ADR-31** | **`/account` is "Progress", for everyone**, not an account-only page. It shows the day streak and the longest one, passages read, words said, questions right first time, saved words, a 12-week reading calendar, progress per topic (curated passages, plus those from readers) and the history by day with "read again". Signed in, it also holds the account: sign out and delete (moved from the avatar menu, which now links here). Signed out, it says the progress is in this browser only and offers sign-in. It is a fourth tab; the header chip with the streak links to it too. The bottom tab bar now shows below `md` (768 px), not only below `sm`. | Anonymous readers have the same history in their browser and had no way to see it. One page for progress and account keeps the menu short. Four links, the streak, the theme and the avatar don't fit in one header row between 640 and 768 px, so tablets in portrait get the tab bar like phones. |
+| **ADR-32** | **A streamed preview while writing.** With `Accept: application/x-ndjson`, the generate route answers with one JSON object per line: `preview` (`title`, then `subject`, each sent only once it is complete), then `passage` (and `shared`) or `error` (with the refunded `remaining`). Errors before writing starts (400, 429, 503) stay plain JSON, and without the header the route answers as before. `generatePassage` uses `streamText` only when asked for a preview, and rethrows the model's own errors, so the fallback (ADR-23) and retries work the same. | The plan's Phase 8 item. Measured on the live key, nearly all the wait is before the model's first word (from 3 s to 30 s); once it starts, the whole passage arrives in about 2–3 s. So the preview shows the title one to three seconds early: a small gain, kept because it costs little and the card feels alive. |
+| **ADR-33** | **Not built:** email sign-in links and translation of tapped and saved words (the owner's decision), and a cache for identical generate requests. | The cache: since every passage joins the shared library (ADR-28), earlier passages are already offered to everyone; a cache would answer "Write my passage" with an old passage, which is not what the reader asked for. |
 

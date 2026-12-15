@@ -4,6 +4,10 @@ import {
   dayKey,
   EMPTY_HISTORY,
   History,
+  longestStreak,
+  readingCalendar,
+  readingsByDay,
+  totals,
   MAX_READINGS,
   recordCompletion,
   recordProgress,
@@ -112,5 +116,43 @@ describe("week and streak", () => {
 
   it("uses the local calendar day", () => {
     expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
+  });
+});
+
+describe("account page numbers", () => {
+  it("finds the longest run of reading days, across months", () => {
+    const h = withReadings(
+      done("a", "2026-10-30"),
+      done("b", "2026-10-31"),
+      done("c", "2026-11-01"),
+      done("d", "2026-11-01"),
+      done("e", "2026-11-05"),
+      done("f", "2026-11-06"),
+    );
+    expect(longestStreak(h)).toBe(3);
+    expect(longestStreak(EMPTY_HISTORY)).toBe(0);
+  });
+
+  it("totals readings, distinct passages, words said and days", () => {
+    const h = withReadings(done("a", "2026-12-01", 10), done("a", "2026-12-02", 20), done("b", "2026-12-02", 5));
+    expect(totals(h)).toEqual({ readings: 3, passages: 2, wordsSaid: 35, days: 2 });
+  });
+
+  it("lays out the last weeks Monday first, ending this week, with counts", () => {
+    const h = withReadings(done("a", "2026-12-07"), done("b", "2026-12-07"), done("c", "2026-11-20"));
+    const cal = readingCalendar(h, day("2026-12-09"), 4); // a Wednesday
+    expect(cal).toHaveLength(4);
+    expect(cal.every((w) => w.length === 7)).toBe(true);
+    expect(cal[0][0].date).toBe("2026-11-16");
+    expect(cal[3][0]).toMatchObject({ date: "2026-12-07", count: 2, isFuture: false });
+    expect(cal[0][4]).toMatchObject({ date: "2026-11-20", count: 1 });
+    expect(cal[3][3].isFuture).toBe(true);
+  });
+
+  it("groups readings by day, newest first", () => {
+    const h = withReadings(done("a", "2026-12-01"), done("b", "2026-12-03"), done("c", "2026-12-03"));
+    const groups = readingsByDay(h);
+    expect(groups.map((g) => g.date)).toEqual(["2026-12-03", "2026-12-01"]);
+    expect(groups[0].readings).toHaveLength(2);
   });
 });
