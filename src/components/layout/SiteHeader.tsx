@@ -68,7 +68,7 @@ export function SiteHeader() {
     <>
       <header className="sticky top-0 z-20 border-b border-border bg-page/95 backdrop-blur supports-backdrop-filter:bg-page/80">
         <div className="mx-auto flex h-[60px] max-w-[1200px] items-center gap-3 px-4 sm:h-[68px] sm:gap-7 sm:px-8">
-          <Link href="/" className="flex items-center gap-2.5" aria-label="Scroll & Speak, home">
+          <Link href="/" className="-m-1.5 flex items-center gap-2.5 p-1.5" aria-label="Scroll & Speak, home">
             <Rosette className="size-8" />
             <span className="font-heading text-[17px] font-bold tracking-wide whitespace-nowrap text-primary max-[399px]:sr-only md:max-lg:sr-only min-[380px]:text-[19px] sm:text-[21px]">Scroll &amp; Speak</span>
           </Link>
@@ -94,18 +94,22 @@ export function SiteHeader() {
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
-            <Link
-              href="/account"
-              className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-base hover:border-gold sm:gap-2 sm:px-3.5"
-            >
-              <FlameIcon className={cn("size-[18px]", days > 0 ? "fill-gold/30 text-gold" : "text-muted-foreground")} aria-hidden="true" />
-              {/* Named by its text ("3-day streak (your progress)"), so voice control can say what it shows. */}
-              <span>
-                <b className="font-semibold">{days}</b>
-                <span className="max-lg:sr-only">-day streak</span>
-                <span className="sr-only">(your progress)</span>
-              </span>
-            </Link>
+            {/* Only once there is a streak: no "0" greeting a new reader. Progress is in the nav either way. */}
+            {days > 0 && (
+              <Link
+                href="/account"
+                className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-base hover:border-gold sm:gap-2 sm:px-3.5"
+              >
+                <FlameIcon className="size-[18px] fill-gold/30 text-gold" aria-hidden="true" />
+                {/* Named by its text ("3-day streak (your progress)"), so voice control can say what it shows. */}
+                <span>
+                  <b className="font-semibold">{days}</b>
+                  <span className="max-lg:hidden">-day streak</span>
+                  <span className="lg:hidden"> {days === 1 ? "day" : "days"}</span>
+                  <span className="sr-only">(your progress)</span>
+                </span>
+              </Link>
+            )}
             <ThemeToggle />
             <UserMenu />
           </div>

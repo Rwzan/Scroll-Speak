@@ -48,6 +48,11 @@ function getTrail(): Trail {
   return Array.isArray(t?.ids) && Number.isInteger(t?.cursor) ? t : EMPTY_TRAIL;
 }
 
+/** Remembers what Next should stay in, without picking (a passage chosen by title). */
+export function setSelection(selection: Selection) {
+  write(SELECTION_KEY, selection);
+}
+
 /** Call when a passage opens (also from a link): marks it seen and moves the trail. */
 export function openPassage(id: string) {
   const seen = getSeen();

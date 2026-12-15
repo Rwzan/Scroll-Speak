@@ -45,9 +45,9 @@ test("shows streaks, totals, topics and the history, newest first", async ({ pag
   await expect(page).toHaveURL("/read/a-day-longer-than-a-year");
 });
 
-test("an empty history points to the library; the streak chip leads here", async ({ page }) => {
+test("an empty history points to the library; Progress in the menu leads here", async ({ page }) => {
   await gotoReady(page, "/");
-  await page.getByRole("link", { name: "0-day streak (your progress)" }).click();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Progress" }).click();
   await expect(page).toHaveURL("/account");
   await expect(page.getByText("Nothing read yet.")).toBeVisible();
   await expect(page.getByText("–")).toBeVisible();

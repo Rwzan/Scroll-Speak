@@ -11,12 +11,14 @@ export default function Home() {
         <Library />
         <footer className="mt-2 flex flex-col items-center gap-3 pb-4 text-center">
           <div className="rosette-rule w-full max-w-[420px]" aria-hidden="true" />
-          <p lang="ar" dir="rtl" className="font-arabic text-[22px] leading-relaxed text-muted-foreground">
-            الطلاقة ثمرةُ القراءة المتصلة والممارسة اليومية
-          </p>
-          <p className="max-w-[60ch] text-base text-muted-foreground">
-            Space pauses · ←/→ jump · tap any word to hear it · “Check me” underlines the words you read aloud.
-          </p>
+          <figure className="flex flex-col gap-1">
+            <blockquote lang="ar" dir="rtl" className="font-arabic text-[22px] leading-relaxed text-balance text-muted-foreground">
+              الطلاقة ثمرةُ القراءة المتصلة والممارسة اليومية
+            </blockquote>
+            <figcaption className="font-serif text-lg text-balance text-muted-foreground italic">
+              Fluency is the fruit of steady reading and daily practice.
+            </figcaption>
+          </figure>
         </footer>
       </main>
     </BookFrame>

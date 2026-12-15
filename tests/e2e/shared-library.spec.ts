@@ -59,15 +59,13 @@ test("passages from readers appear in their topic, open, and can be reported", a
   const reports = await mockLibrary(page);
   await gotoReady(page, "/");
 
-  await expect(page.getByText(/32 passages · 1 from readers · 0 read/)).toBeVisible();
-  const nature = page.getByRole("button", { name: /^Nature & Animals .*\+1 from readers/ });
-  await expect(nature).toContainText("+1 from readers");
-  await expect(page.getByRole("button", { name: /^Space / })).not.toContainText("from readers");
+  await expect(page.getByText("8 chapters · 32 passages · 1 from readers", { exact: true })).toBeVisible();
+  const nature = page.getByRole("region", { name: "Nature & Animals", exact: true });
+  await expect(nature.getByText("5 passages").locator("visible=true")).toBeVisible();
+  await expect(nature.getByText("From readers · AI-generated")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Space", exact: true }).getByText(/From readers/)).toHaveCount(0);
 
-  await nature.click();
-  const sheet = page.getByRole("dialog", { name: "Nature & Animals" });
-  await expect(sheet.getByRole("button", { name: /Anything in Nature & Animals\s*0 of 5 read/ })).toBeVisible();
-  await sheet.getByRole("button", { name: /From readers \(AI-generated\)\s*0 of 1 read/ }).click();
+  await nature.getByRole("link", { name: "The bees that dance" }).click();
 
   await expect(page).toHaveURL(`/read/${ID}`, { timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "The bees that dance" })).toBeVisible();
@@ -86,8 +84,8 @@ test("passages from readers appear in their topic, open, and can be reported", a
   await expect(page).not.toHaveURL(`/read/${ID}`, { timeout: 15_000 });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ss:reported") ?? "[]"))).toEqual([ID]);
   await gotoReady(page, "/");
-  await expect(page.getByText(/32 passages · 0 read/)).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Nature & Animals / })).not.toContainText("from readers");
+  await expect(page.getByText("8 chapters · 32 passages", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Nature & Animals", exact: true }).getByText(/From readers/)).toHaveCount(0);
 });
 
 test("curated passages have no report button", async ({ page }) => {
@@ -100,7 +98,6 @@ test("curated passages have no report button", async ({ page }) => {
 test("without a database the library looks as before", async ({ page }) => {
   await page.route("**/api/library", (route) => route.fulfill({ json: { passages: [] } }));
   await gotoReady(page, "/");
-  await expect(page.getByText("8 topics · 32 passages · 0 read")).toBeVisible();
-  await page.getByRole("button", { name: /^Space / }).click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: /From readers/ })).toHaveCount(0);
+  await expect(page.getByText("8 chapters · 32 passages", { exact: true })).toBeVisible();
+  await expect(page.getByText(/From readers/)).toHaveCount(0);
 });
