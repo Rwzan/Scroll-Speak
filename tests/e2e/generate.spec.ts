@@ -71,7 +71,7 @@ async function stepUntilVisible(page: Page, locator: Locator) {
 async function openGenerate(page: Page, path = "/generate") {
   await freezeClock(page);
   await page.goto(path);
-  await stepUntilVisible(page, page.getByRole("button", { name: "Write my passage" }).or(page.getByRole("heading", { name: /Come back tomorrow/ })));
+  await stepUntilVisible(page, page.getByRole("button", { name: "Write my passage" }).or(page.getByRole("heading", { name: /That’s all the new passages/ })));
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
 }
 
@@ -85,7 +85,7 @@ test("generate → read → answer the question → see the explanation; it all 
   // The counter fills in when /quota answers (the clock is frozen, so step it)
   await stepUntilVisible(page, page.getByText(/7\s+of 10 new passages left today/));
   await expect(page.getByRole("radio", { name: "Nature" })).toBeChecked(); // from ?topic=
-  await page.getByLabel(/Cultural angle/).fill("Cherry blossoms in Japan");
+  await page.getByLabel(/What about/).fill("Cherry blossoms in Japan");
   await page.getByRole("radio", { name: /Short/ }).check({ force: true });
   await page.getByRole("button", { name: "Write my passage" }).click();
   await stepUntilUrl(page, `/read/${ID}`);
@@ -122,7 +122,7 @@ test("generate → read → answer the question → see the explanation; it all 
   // …and it is listed under "Your passages", marked as read
   await openGenerate(page);
   const mine = page.getByRole("region", { name: "Your passages" });
-  await expect(mine.getByRole("link", { name: /Picnics under the blossoms.*read/ })).toBeVisible();
+  await expect(mine.getByRole("link", { name: /Picnics under the blossoms.*Read/ })).toBeVisible();
 });
 
 test("a curated passage's question: the right answer is confirmed and scored", async ({ page }) => {
@@ -150,7 +150,7 @@ test("a failed generation offers a curated passage instead", async ({ page }) =>
   await expect(alert).toContainText("didn’t count against your passages");
   await stepUntilVisible(page, page.getByText(/7\s+of 10 new passages left today/)); // refunded
 
-  await alert.getByRole("button", { name: "Read a curated passage instead" }).click();
+  await alert.getByRole("button", { name: "Read a library passage" }).click();
   await stepUntilUrl(page, /\/read\/[a-z0-9-]+$/);
   await waitForReader(page);
   // (the form page stays alive, hidden, after navigation: ADR-6)
@@ -162,9 +162,9 @@ test("a failed generation offers a curated passage instead", async ({ page }) =>
 test("with no passages left today, the limit card replaces the form", async ({ page }) => {
   await mockApi(page, { remaining: 0 });
   await openGenerate(page, "/generate?topic=history");
-  await stepUntilVisible(page, page.getByRole("heading", { name: "Come back tomorrow, or read a curated passage" }));
+  await stepUntilVisible(page, page.getByRole("heading", { name: "That’s all the new passages for today" }));
   await expect(page.getByRole("button", { name: "Write my passage" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Read a curated passage" }).click();
+  await page.getByRole("button", { name: "Read a library passage" }).click();
   await stepUntilUrl(page, /\/read\/[a-z0-9-]+$/);
   await waitForReader(page);
   await expect(page.getByRole("region", { name: "Reading stage" }).getByText("History", { exact: true })).toBeVisible();
@@ -172,9 +172,10 @@ test("with no passages left today, the limit card replaces the form", async ({ p
 
 test("reaching the limit while on the page (429) shows the limit card", async ({ page }) => {
   await mockApi(page, { remaining: 1, generate: { status: 429, body: { error: "daily_limit", resetAt: RESET } } });
-  await openGenerate(page);
+  await openGenerate(page, "/generate?topic=space");
+  await stepUntilVisible(page, page.getByText("Your last new passage for today")); // the last one is said plainly
   await page.getByRole("button", { name: "Write my passage" }).click();
-  await stepUntilVisible(page, page.getByRole("heading", { name: /Come back tomorrow/ }));
+  await stepUntilVisible(page, page.getByRole("heading", { name: /That’s all the new passages/ }));
 });
 
 test("a generated passage that is not in this browser explains why", async ({ page }) => {
@@ -216,7 +217,7 @@ test.describe("streamed answers (Phase 8)", () => {
         { type: "passage", passage: PASSAGE, shared: true },
       ),
     );
-    await openGenerate(page);
+    await openGenerate(page, "/generate?topic=nature");
     await page.getByRole("button", { name: "Write my passage" }).click();
     await stepUntilUrl(page, `/read/${ID}`);
     expect(accepts).toEqual(["application/x-ndjson"]);
@@ -226,9 +227,75 @@ test.describe("streamed answers (Phase 8)", () => {
 
   test("an error at the end of the stream is explained, and the refund shows", async ({ page }) => {
     await mockStream(page, ndjson({ type: "preview", title: "Half a passage" }, { type: "error", error: "generation_failed", remaining: 7 }));
-    await openGenerate(page);
+    await openGenerate(page, "/generate?topic=nature");
     await page.getByRole("button", { name: "Write my passage" }).click();
     await stepUntilVisible(page, page.getByRole("alert").getByText(/The scribe couldn’t finish this passage/));
     await expect(page.getByText(/7\s+of 10 new passages left today/)).toBeVisible();
+  });
+});
+
+test.describe("writing a passage (ADR-36)", () => {
+  test.use({ reducedMotion: "reduce" }); // no opening book on the way back to the library
+  /** Holds the generate request open (never answered), to look at the writing card. */
+  async function holdGenerate(page: Page) {
+    const requests: string[] = [];
+    await page.route("**/api/passages/quota", (route) =>
+      route.fulfill({ json: { remaining: 7, limit: 10, resetAt: RESET }, headers: quotaHeaders(7) }),
+    );
+    await page.route("**/api/passages/generate", (route) => {
+      requests.push(route.request().postData() ?? "");
+      // never fulfilled: the card stays up until Stop or leaving
+    });
+    return requests;
+  }
+
+  test("a topic must be chosen first; the page says the passage joins the library", async ({ page }) => {
+    const requests = await holdGenerate(page);
+    await openGenerate(page);
+    await expect(page.getByText("Your passage joins the library for every reader.")).toBeVisible();
+    await page.getByRole("button", { name: "Write my passage" }).click();
+    await expect(page.getByText("Choose a topic first.")).toBeVisible();
+    expect(requests).toHaveLength(0);
+  });
+
+  test("the writing card repeats the request and can be stopped", async ({ page }) => {
+    const requests = await holdGenerate(page);
+    await openGenerate(page, "/generate?topic=nature");
+    await page.getByRole("button", { name: /Coffee houses in Damascus|Camels in the desert/ }).first().click();
+    await page.getByRole("button", { name: "Write my passage" }).click();
+    const card = page.getByRole("region", { name: "The scribe is writing your passage…" });
+    await stepUntilVisible(page, card);
+    await expect(card.getByText("Nature & Animals")).toBeVisible();
+    await expect(card.getByText(/Camels in the desert/)).toBeVisible();
+    await expect(card.getByText(/joins the library for every reader/)).toBeVisible();
+    expect(requests).toHaveLength(1);
+
+    await card.getByRole("button", { name: "Stop writing" }).click();
+    await stepUntilVisible(page, page.getByRole("button", { name: "Write my passage" }));
+  });
+
+  test("leaving while it writes and coming back shows the form, not a frozen card", async ({ page }) => {
+    await holdGenerate(page);
+    await openGenerate(page, "/generate?topic=space");
+    await page.getByRole("button", { name: "Write my passage" }).click();
+    await stepUntilVisible(page, page.getByRole("heading", { name: "The scribe is writing your passage…" }));
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Library" }).click();
+    await stepUntilUrl(page, "/");
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Write" }).click();
+    await stepUntilUrl(page, "/generate");
+    await stepUntilVisible(page, page.getByRole("button", { name: "Write my passage" }));
+    await expect(page.getByRole("heading", { name: "The scribe is writing your passage…" })).toHaveCount(0);
+  });
+
+  test("Write another like this prefills the topic and what it was about", async ({ page }) => {
+    await page.addInitScript((p) => {
+      localStorage.setItem("ss:passages", JSON.stringify({ v: 1, passages: [{ ...p, createdAt: new Date().toISOString() }] }));
+    }, PASSAGE);
+    await mockApi(page);
+    await openGenerate(page);
+    await page.getByRole("link", { name: "Write another like “Picnics under the blossoms”" }).click();
+    await stepUntilUrl(page, /\/generate\?topic=nature/);
+    await expect(page.getByRole("radio", { name: "Nature & Animals" })).toBeChecked();
+    await expect(page.getByLabel(/What about/)).toHaveValue(PASSAGE.subject);
   });
 });
