@@ -281,3 +281,13 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* The Write page's waiting card: ruled lines that ink in one after another (filled at once with reduced motion). */
+@keyframes ink-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+.ink-line {
+  animation: ink-in 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}

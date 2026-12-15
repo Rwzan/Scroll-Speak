@@ -21,7 +21,10 @@ export type WritingPreview = { title?: string; subject?: string };
 export type GenerateState =
   | { status: "idle" }
   | { status: "writing"; preview?: WritingPreview }
-  | { status: "error"; problem: GenerateProblem; resetAt?: string };
+  | { status: "error"; problem: GenerateProblem; resetAt?: string; fields?: GenerateField[] };
+
+/** Form fields the server can reject (400 issues), to mark them in the form. */
+export type GenerateField = "subject" | "region" | "topicId" | "length";
 
 function quotaFrom(headers: Headers): Quota | null {
   const limit = Number(headers.get("x-quota-limit"));
@@ -37,17 +40,21 @@ export function useGeneratePassage() {
   const [quota, setQuota] = useState<Quota | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // What is left today, before generating anything.
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/passages/quota", { signal: controller.signal, cache: "no-store" })
+  /** What is left today (on arrival, and again after a stopped passage was given back). */
+  const loadQuota = useCallback((signal?: AbortSignal) => {
+    fetch("/api/passages/quota", { signal, cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((body: Quota | null) => {
         if (body && typeof body.remaining === "number") setQuota(body);
       })
       .catch(() => {}); // the form still works without the counter
-    return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadQuota(controller.signal);
+    return () => controller.abort();
+  }, [loadQuota]);
 
   // Leaving the page cancels a request in flight (the server refunds it).
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -97,7 +104,12 @@ export function useGeneratePassage() {
         setState({ status: "error", problem: "daily_limit", resetAt: body?.resetAt });
         setQuota((q) => (q ? { ...q, remaining: 0 } : q));
       } else if (res.status === 400) {
-        setState({ status: "error", problem: "invalid_request" });
+        const fields = Array.isArray(body?.issues)
+          ? body.issues
+              .map((i: { path?: unknown[] }) => i?.path?.[0])
+              .filter((p: unknown): p is GenerateField => p === "subject" || p === "region" || p === "topicId" || p === "length")
+          : [];
+        setState({ status: "error", problem: "invalid_request", fields });
       } else if (res.status === 503 && body?.error === "not_configured") {
         setState({ status: "error", problem: "not_configured" });
       } else if (res.status === 502) {
@@ -107,7 +119,12 @@ export function useGeneratePassage() {
       }
       return null;
     } catch (error) {
-      if ((error as Error)?.name === "AbortError") return null;
+      // Stopped by the reader, or the page was left: back to the form, never a frozen "writing" card
+      // (Next.js keeps a left page's state for when the reader comes back, ADR-6).
+      if ((error as Error)?.name === "AbortError") {
+        setState({ status: "idle" });
+        return null;
+      }
       setState({ status: "error", problem: "network" });
       return null;
     }
@@ -115,7 +132,15 @@ export function useGeneratePassage() {
 
   const reset = useCallback(() => setState({ status: "idle" }), []);
 
-  return { state, quota, generate, reset };
+  /** "Stop writing": cancels the request; the server gives the passage back (it isn't counted). */
+  const cancel = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setState({ status: "idle" });
+    window.setTimeout(() => loadQuota(), 400); // the server refunds it once the request is gone
+  }, [loadQuota]);
+
+  return { state, quota, generate, reset, cancel };
 }
 
 type StreamEvent =

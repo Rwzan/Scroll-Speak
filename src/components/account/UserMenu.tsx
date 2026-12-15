@@ -36,7 +36,7 @@ export function UserMenu() {
         className={cn(buttonVariants({ variant: "outline" }), "h-10 gap-2 rounded-full bg-card px-3 font-heading text-[13px] tracking-[0.06em] uppercase sm:px-4")}
       >
         <LogInIcon className="size-4" aria-hidden="true" />
-        <span className="max-sm:hidden">Sign in</span>
+        <span>Sign in</span>
       </Link>
     );
   }
