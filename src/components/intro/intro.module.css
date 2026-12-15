@@ -80,6 +80,8 @@
   top: 60%;
   perspective: 1250px;
   perspective-origin: 50% 20%;
+  /* The opening close-up fades in from the dark room, so its first frame never reads as a glitch. */
+  animation: sceneIn 0.6s ease-out both;
 }
 .book {
   --W: min(38vw, 320px);
@@ -510,4 +512,78 @@
 .skip:focus-visible {
   outline: 2px solid #b8893b;
   outline-offset: 3px;
+}
+
+@keyframes sceneIn {
+  from {
+    opacity: 0;
+  }
+}
+.quoteArabic,
+.quoteEnglish {
+  text-wrap: balance;
+}
+
+/*
+ * Returning readers (html[data-intro-seen], set before paint in layout.tsx):
+ * no book, no quote; the leather cover fills the screen and swings open on
+ * its spine, revealing the library behind it.
+ */
+.shortCover {
+  display: none;
+}
+:global(html[data-intro-seen]) .intro {
+  background: transparent;
+  /* Deep enough that the near edge never swells past the screen on wide viewports. */
+  perspective: max(1800px, 250vw);
+  perspective-origin: 0% 50%;
+}
+:global(html[data-intro-seen]) .intro > :not(.shortCover) {
+  display: none;
+}
+:global(html[data-intro-seen]) .shortCover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 28px;
+  color: var(--gilt);
+  text-align: center;
+  background:
+    var(--grain),
+    radial-gradient(120% 90% at 35% 30%, var(--leather-hi), var(--leather) 55%, var(--leather-lo));
+  transform-origin: left center;
+  backface-visibility: hidden;
+  box-shadow: 30px 0 60px -20px rgb(0 0 0 / 0.6);
+  /*
+   * Ends edge-on (90°), where it vanishes. The curve is tuned so the library
+   * is uncovered in even steps (about ¼, ¾, all at ½, ¾, 9⁄10 of the swing),
+   * not all in the last frames: cos θ already speeds the collapse near 90°.
+   */
+  animation: coverOpen 0.6s cubic-bezier(0.25, 0.35, 0.6, 0.95) 0.25s both;
+}
+.shortCover::before {
+  content: "";
+  position: absolute;
+  inset: max(18px, 3.5vmin);
+  border: 1.5px solid rgb(214 178 94 / 0.85);
+  box-shadow: inset 0 0 0 4px rgb(214 178 94 / 0.3);
+  pointer-events: none;
+}
+.shortCover svg {
+  width: min(22vmin, 150px);
+  height: auto;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.45));
+}
+.shortCover span {
+  font: 700 clamp(22px, 4.2vmin, 40px) / 1.25 var(--font-cinzel), serif;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+}
+@keyframes coverOpen {
+  to {
+    transform: rotateY(-90deg);
+    filter: brightness(0.55);
+  }
 }

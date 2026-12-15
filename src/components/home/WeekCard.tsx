@@ -11,16 +11,11 @@ const noSubscribe = () => () => {};
 /** Today's date key on the client; null on the server (no "today" while prerendering). */
 const useToday = () => useSyncExternalStore(noSubscribe, () => new Date().toDateString(), () => null);
 
-const DAY_NAMES: Record<string, string> = {
-  M: "Monday",
-  T: "Tuesday or Thursday",
-  W: "Wednesday",
-  F: "Friday",
-  S: "Saturday or Sunday",
-};
+/** "Monday" for "2026-12-14": the full name a screen reader announces. */
+const dayName = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });
 
-/** This week: which days a passage was finished, the totals, the streak, and Surprise me. */
-export function WeekCard({ onSurprise }: { onSurprise: () => void }) {
+/** This week: which days a passage was finished, the totals, the streak, and (optionally) Surprise me. */
+export function WeekCard({ onSurprise }: { onSurprise?: () => void }) {
   const history = useHistory();
   const todayKey = useToday();
   const today = todayKey ? new Date(todayKey) : null;
@@ -58,7 +53,7 @@ export function WeekCard({ onSurprise }: { onSurprise: () => void }) {
                 {d.label}
               </span>
               <span className="sr-only">
-                {DAY_NAMES[d.label]}
+                {week.length ? dayName(d.date) : d.label}
                 {d.isToday ? " (today)" : ""}: {d.active ? "read" : "not read"}
               </span>
             </li>
@@ -76,13 +71,15 @@ export function WeekCard({ onSurprise }: { onSurprise: () => void }) {
             "Finish a passage to start a streak"
           )}
         </p>
-        <Button
-          variant="outline"
-          onClick={onSurprise}
-          className="h-11 gap-2 rounded-full bg-transparent px-5 font-heading text-sm tracking-wide hover:border-gold"
-        >
-          <ShuffleIcon className="size-4 text-gold" /> Surprise me
-        </Button>
+        {onSurprise && (
+          <Button
+            variant="outline"
+            onClick={onSurprise}
+            className="h-11 gap-2 rounded-full bg-transparent px-5 font-heading text-sm tracking-wide hover:border-gold"
+          >
+            <ShuffleIcon className="size-4 text-gold" aria-hidden="true" /> Surprise me
+          </Button>
+        )}
       </div>
     </section>
   );

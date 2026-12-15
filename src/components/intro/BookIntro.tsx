@@ -23,6 +23,14 @@ import styles from "./intro.module.css";
  */
 let playedThisLoad = false;
 
+/** Set after the first full intro; later visits get the short cover (layout.tsx marks <html> before paint). */
+export const INTRO_SEEN_KEY = "ss:intro-seen";
+/**
+ * The short intro ends when the cover's swing ends (animationend); this is
+ * only a fallback in case that event never fires.
+ */
+const SHORT_FALLBACK_MS = 1500;
+
 const PAGES = TIMELINE.pages;
 
 /** Eight petals and eight leaves: the cover rosette, in gilt. */
@@ -77,7 +85,8 @@ function PageBlock({ side, setRef }: { side: "left" | "right"; setRef: (el: HTML
  * The opening book: it starts as a close-up of its pressed page edges filling
  * the screen, the camera pulls back, the book tips over, the cover swings open
  * and the pages curl over toward the reader, then the camera zooms into the page.
- * Skipped with the button, Enter or Escape. Not shown with reduced motion.
+ * Played in full on the first visit; afterwards only the cover swings open.
+ * Skipped with a tap anywhere, the button, Enter or Escape. Not shown with reduced motion.
  * Geometry and timing: ./book-pose.ts.
  */
 export function BookIntro() {
@@ -106,6 +115,33 @@ export function BookIntro() {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       const id = window.setTimeout(() => setVisible(false));
       return () => window.clearTimeout(id);
+    }
+
+    // A returning reader: the cover swings open (CSS) and the library is there. Any key or tap ends it.
+    if (document.documentElement.hasAttribute("data-intro-seen")) {
+      const end = () => setVisible(false);
+      finishRef.current = end;
+      // The swing started at first paint; on a slow phone it may already be over by now.
+      const swing = intro.querySelector<HTMLElement>("[data-cover]")?.getAnimations()[0];
+      if (swing?.playState === "finished") {
+        const id = window.setTimeout(end);
+        return () => window.clearTimeout(id);
+      }
+      swing?.finished.then(end, () => {});
+      const id = window.setTimeout(end, SHORT_FALLBACK_MS);
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === "Escape") end();
+      };
+      document.addEventListener("keydown", onKey);
+      return () => {
+        window.clearTimeout(id);
+        document.removeEventListener("keydown", onKey);
+      };
+    }
+    try {
+      window.localStorage.setItem(INTRO_SEEN_KEY, "1");
+    } catch {
+      // storage blocked: the full intro plays again next time
     }
 
     const timers: number[] = [];
@@ -219,7 +255,16 @@ export function BookIntro() {
   if (!visible) return null;
 
   return (
-    <div ref={introRef} className={styles.intro} data-testid="intro">
+    // A click or tap anywhere skips it, not only the button.
+    <div ref={introRef} className={styles.intro} data-testid="intro" onClick={() => finishRef.current()}>
+      <div className={styles.shortCover} data-cover aria-hidden="true">
+        <Rosette />
+        <span>
+          SCROLL
+          <br />
+          &amp; SPEAK
+        </span>
+      </div>
       <div className={`${styles.ornament} ${styles.left}`} aria-hidden="true" />
       <div className={`${styles.ornament} ${styles.right}`} aria-hidden="true" />
       <div className={styles.quote} aria-hidden="true">
@@ -280,7 +325,15 @@ export function BookIntro() {
         </div>
       </div>
 
-      <button type="button" className={styles.skip} onClick={() => finishRef.current()} aria-label="Enter: skip the intro">
+      <button
+        type="button"
+        className={styles.skip}
+        onClick={(e) => {
+          e.stopPropagation();
+          finishRef.current();
+        }}
+        aria-label="Enter: skip the intro"
+      >
         Enter ›
       </button>
     </div>

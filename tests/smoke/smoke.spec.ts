@@ -17,8 +17,8 @@ test("the library: topics, a passage, and back", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 2, name: "The library", exact: true })).toBeVisible();
-  await expect(page.getByText(/8 topics · \d+ passages/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Contents", exact: true })).toBeVisible();
+  await expect(page.getByText(/8 chapters · \d+ passages/)).toBeVisible();
   await fitsTheScreen(page);
 
   await page.goto("/read/a-day-longer-than-a-year");

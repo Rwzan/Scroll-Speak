@@ -49,6 +49,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${body.variable} ${display.variable} ${heading.variable} ${arabic.variable} h-full antialiased`}
     >
+      <head>
+        {/* Before first paint: a returning reader gets the short intro, not the full book (BookIntro). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem("ss:intro-seen"))document.documentElement.setAttribute("data-intro-seen","")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="flex min-h-full flex-col">
         <ThemeProvider>
           <TooltipProvider>

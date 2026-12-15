@@ -92,7 +92,7 @@ test("signed in: syncing brings another device's reading in, and sign-out clears
   await gotoReady(page, "/");
 
   // This browser's reading went up; the laptop's came back: 2 read, and a streak
-  await expect(page.getByText("8 topics · 32 passages · 2 read")).toBeVisible();
+  await expect(page.getByText("8 chapters · 32 passages · 2 read")).toBeVisible();
   await expect(page.getByRole("link", { name: "1-day streak (your progress)" })).toBeVisible();
   expect(pushes.length).toBeGreaterThanOrEqual(1);
   expect((pushes[0] as { history: { readings: unknown[] } }).history.readings).toHaveLength(1);
