@@ -5,6 +5,7 @@ import { topics, type TopicId } from "./topics";
 
 export { TOPIC_IDS, topics, type TopicId } from "./topics";
 export { topicIconShapes } from "./topic-icons";
+export { CHAPTER_ART, ORNAMENT_ART } from "./topic-art";
 
 /** The curated passages, each with its comprehension question (content/questions.ts). */
 export const library: Passage[] = migrated.map((p) => ({ ...p, comprehensionQuestion: questions[p.id] }));

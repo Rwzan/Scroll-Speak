@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { Amiri, Cinzel, Cormorant_Garamond, EB_Garamond } from "next/font/google";
 import { AccountSync } from "@/components/account/AccountSync";
 import { HydrationMarker } from "@/components/layout/HydrationMarker";
+import { MotionProvider } from "@/components/layout/MotionProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -59,7 +60,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col">
         <ThemeProvider>
-          <TooltipProvider>
+          <MotionProvider>
+            <TooltipProvider>
             {children}
             <HydrationMarker />
             <AccountSync />
@@ -79,7 +81,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 },
               }}
             />
-          </TooltipProvider>
+            </TooltipProvider>
+          </MotionProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -44,13 +44,16 @@ export function Library() {
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="font-heading text-2xl font-bold text-primary">Contents</h2>
+        <h2 className="font-heading text-2xl font-bold tracking-wide text-primary">Contents</h2>
         <p className="font-serif text-[17px] text-muted-foreground italic">
           {topics.length} chapters · {library.length} passages
           {sharedCount > 0 && ` · ${sharedCount} from readers`}
           {readCount > 0 && ` · ${readCount} read`}
         </p>
-        <span aria-hidden="true" className="h-px min-w-12 flex-1 self-center bg-linear-to-r from-gold to-transparent" />
+        <span aria-hidden="true" className="hidden min-w-12 flex-1 items-center gap-2 self-center sm:flex">
+          <span className="size-1.5 rotate-45 bg-gold/80" />
+          <span className="h-px flex-1 bg-linear-to-r from-gold/80 via-gold/35 to-transparent" />
+        </span>
       </div>
 
       <Contents onOpen={read} />

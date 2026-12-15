@@ -64,7 +64,7 @@ export function MyWords() {
             return (
               <li
                 key={w.term}
-                className="page-frame flex flex-col gap-1.5 rounded-lg border border-border bg-card p-4 [--frame-bg:var(--card)]"
+                className="page-frame flex flex-col gap-1.5 rounded-xl border border-border bg-card p-4 transition-all duration-200 [--frame-bg:var(--card)] hover:-translate-y-0.5 hover:border-gold/70 hover:shadow-[0_10px_24px_-16px_color-mix(in_srgb,var(--gold)_45%,transparent)]"
               >
                 <div className="flex items-center justify-between gap-2">
                   <b lang="en" className="font-heading text-xl font-bold text-primary">

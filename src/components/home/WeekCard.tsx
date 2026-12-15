@@ -1,6 +1,7 @@
 "use client";
 
 import { ShuffleIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { useHistory } from "@/lib/history";
@@ -24,9 +25,12 @@ export function WeekCard({ onSurprise }: { onSurprise?: () => void }) {
   const days = today ? streak(history, today) : 0;
 
   return (
-    <section
+    <motion.section
       aria-labelledby="week-title"
-      className="page-frame flex flex-col gap-4 rounded-lg border border-border bg-page p-5 [--frame-bg:var(--page)] sm:p-6"
+      initial={{ opacity: 0.94, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+      className="page-frame flex flex-col gap-4 rounded-xl border border-border bg-page p-5 transition-colors duration-200 [--frame-bg:var(--page)] hover:border-gold/60 sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 id="week-title" className="font-heading text-xs font-semibold tracking-[0.14em] text-primary">
@@ -43,8 +47,8 @@ export function WeekCard({ onSurprise }: { onSurprise?: () => void }) {
             <li key={d.date} className="flex flex-col items-center gap-1.5">
               <span
                 className={cn(
-                  "size-8 rounded-full border border-dashed border-ornament-line",
-                  d.active && "border-solid border-primary bg-primary",
+                  "size-8 rounded-full border border-dashed border-ornament-line transition-transform duration-200",
+                  d.active && "border-solid border-primary bg-primary shadow-[0_2px_10px_-2px_color-mix(in_srgb,var(--primary)_55%,transparent)]",
                   d.isToday && "ring-2 ring-gold ring-offset-2 ring-offset-page",
                   d.isFuture && "opacity-50",
                 )}
@@ -75,12 +79,12 @@ export function WeekCard({ onSurprise }: { onSurprise?: () => void }) {
           <Button
             variant="outline"
             onClick={onSurprise}
-            className="h-11 gap-2 rounded-full bg-transparent px-5 font-heading text-sm tracking-wide hover:border-gold"
+            className="h-11 gap-2 rounded-full bg-transparent px-5 font-heading text-sm tracking-wide transition-colors hover:border-gold"
           >
             <ShuffleIcon className="size-4 text-gold" aria-hidden="true" /> Surprise me
           </Button>
         )}
       </div>
-    </section>
+    </motion.section>
   );
 }

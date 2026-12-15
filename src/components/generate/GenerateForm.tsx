@@ -1,11 +1,12 @@
 "use client";
 
 import { BookOpenIcon, FeatherIcon, HourglassIcon, RotateCcwIcon } from "lucide-react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isTopicId, topicIconShapes, topics, type TopicId } from "@/content";
+import { CHAPTER_ART, isTopicId, topicIconShapes, topics, type TopicId } from "@/content";
 import { useGeneratePassage, type GenerateProblem, type Quota, type WritingPreview } from "@/hooks/useGeneratePassage";
 import { LENGTHS } from "@/lib/ai/lengths";
 import { keepPassage } from "@/lib/history";
@@ -104,7 +105,7 @@ export function GenerateForm() {
             <label
               key={topic.id}
               style={{ "--c": topic.color } as CSSProperties}
-              className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 transition-colors hover:border-gold has-checked:border-gold has-checked:shadow-[inset_0_0_0_1px_var(--gold)] has-focus-visible:ring-3 has-focus-visible:ring-ring/40"
+              className="group/topic relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-border bg-card p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-gold has-checked:border-gold has-checked:shadow-[inset_0_0_0_1px_var(--gold),0_8px_20px_-14px_color-mix(in_srgb,var(--c)_55%,transparent)] has-focus-visible:ring-3 has-focus-visible:ring-ring/40"
             >
               <input
                 type="radio"
@@ -114,12 +115,24 @@ export function GenerateForm() {
                 onChange={() => setTopicId(topic.id)}
                 className="sr-only"
               />
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-(--c) text-leather-ink">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-2 -bottom-2 size-20 opacity-[0.14] transition-all duration-300 select-none group-hover/topic:scale-105 group-hover/topic:opacity-[0.24] group-has-checked/topic:opacity-[0.28]"
+              >
+                <Image
+                  src={CHAPTER_ART[topic.id].src}
+                  alt=""
+                  fill
+                  sizes="80px"
+                  className="artwork-paper artwork-vignette object-contain"
+                />
+              </span>
+              <span className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-(--c) text-leather-ink ring-1 ring-gold/40 ring-offset-1 ring-offset-card transition-transform duration-200 group-hover/topic:scale-105">
                 <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 fill-none stroke-current stroke-[1.6] [stroke-linecap:round] [stroke-linejoin:round]">
                   {topicIconShapes[topic.id]}
                 </svg>
               </span>
-              <span className="font-heading text-[15px] leading-tight font-semibold">{topic.name}</span>
+              <span className="relative z-10 font-heading text-[15px] leading-tight font-semibold">{topic.name}</span>
             </label>
           ))}
         </div>

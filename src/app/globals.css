@@ -254,6 +254,47 @@
   mask-image: linear-gradient(transparent, #000 16%, #000 72%, transparent);
 }
 
+/*
+ * Theme-adaptive bookplate artwork:
+ * - Light mode: multiplies cream parchment paper seamlessly into the page/card.
+ * - Dark mode: inverts + hue-rotates + screens so ink becomes warm gilt-ivory
+ *   linework and the paper melts cleanly into dark surfaces.
+ */
+@utility artwork-paper {
+  mix-blend-mode: multiply;
+  filter: contrast(1.06) brightness(1.02);
+  &:where(.dark, .dark *) {
+    mix-blend-mode: screen;
+    filter: invert(1) hue-rotate(180deg) contrast(1.14) brightness(0.86);
+  }
+}
+
+/* Artwork placed on permanently-dark leather surfaces (ContinueCard). */
+@utility artwork-dark {
+  mix-blend-mode: screen;
+  filter: invert(1) hue-rotate(180deg) contrast(1.12) brightness(0.88);
+}
+
+/* Soft circular/elliptical edge feathering for medallions and vignettes. */
+@utility artwork-feather {
+  mask-image: radial-gradient(ellipse 84% 84% at 50% 50%, #000 32%, transparent 82%);
+}
+
+/* Corner vignette fade so chapter illustrations never compete with left/top text. */
+@utility artwork-vignette {
+  mask-image: radial-gradient(circle at 72% 66%, #000 18%, rgb(0 0 0 / 0.5) 46%, transparent 76%);
+}
+
+/* Horizontal fade for filigree divider flourishes. */
+@utility ornament-divider-fade {
+  mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+}
+
+/* Vertical edge fade for botanical side vine columns. */
+@utility vine-column-fade {
+  mask-image: linear-gradient(180deg, transparent, #000 10%, #000 90%, transparent);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -1,6 +1,7 @@
 "use client";
 
 import { BookMarkedIcon, ChartColumnIcon, FeatherIcon, FlameIcon, LibraryIcon } from "lucide-react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
@@ -43,7 +44,7 @@ const NAV = [
 function DueBadge({ due, className }: { due: number; className?: string }) {
   if (due <= 0) return null;
   return (
-    <Badge className={cn("h-5 min-w-5 rounded-full bg-primary px-1.5 font-sans text-xs tracking-normal text-primary-foreground", className)}>
+    <Badge className={cn("h-5 min-w-5 rounded-full bg-primary px-1.5 font-sans text-xs tracking-normal text-primary-foreground shadow-xs", className)}>
       <span className="sr-only">, </span>
       {due}
       <span className="sr-only"> due</span>
@@ -66,11 +67,20 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-20 border-b border-border bg-page/95 backdrop-blur supports-backdrop-filter:bg-page/80">
+      <header className="sticky top-0 z-20 border-b border-border/80 bg-page/95 shadow-[0_1px_0_0_color-mix(in_srgb,var(--gold)_18%,transparent)] backdrop-blur supports-backdrop-filter:bg-page/80">
         <div className="mx-auto flex h-[60px] max-w-[1200px] items-center gap-3 px-4 sm:h-[68px] sm:gap-7 sm:px-8">
-          <Link href="/" className="-m-1.5 flex items-center gap-2.5 p-1.5" aria-label="Scroll & Speak, home">
-            <Rosette className="size-8" />
-            <span className="font-heading text-[17px] font-bold tracking-wide whitespace-nowrap text-primary max-[399px]:sr-only md:max-lg:sr-only min-[380px]:text-[19px] sm:text-[21px]">Scroll &amp; Speak</span>
+          <Link href="/" className="group -m-1.5 flex items-center gap-2.5 p-1.5" aria-label="Scroll & Speak, home">
+            <motion.span
+              whileHover={{ rotate: 18, scale: 1.06 }}
+              whileTap={{ scale: 0.95 }}
+              transition={{ type: "spring", stiffness: 360, damping: 22 }}
+              className="inline-flex"
+            >
+              <Rosette className="size-8 drop-shadow-[0_1px_4px_color-mix(in_srgb,var(--gold)_30%,transparent)]" />
+            </motion.span>
+            <span className="font-heading text-[17px] font-bold tracking-wide whitespace-nowrap text-primary transition-colors group-hover:text-foreground max-[399px]:sr-only md:max-lg:sr-only min-[380px]:text-[19px] sm:text-[21px]">
+              Scroll &amp; Speak
+            </span>
           </Link>
 
           <nav aria-label="Main" className="flex gap-1 font-heading text-[13px] font-semibold tracking-[0.08em] max-md:hidden lg:gap-4">
@@ -82,12 +92,20 @@ export function SiteHeader() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-2 border-b-2 border-transparent px-1.5 py-2 whitespace-nowrap text-muted-foreground uppercase hover:text-foreground",
-                    active && "border-gold text-primary hover:text-primary",
+                    "relative flex items-center gap-2 px-2 py-2 whitespace-nowrap text-muted-foreground uppercase transition-colors hover:text-foreground",
+                    active && "text-primary hover:text-primary",
                   )}
                 >
                   {label}
                   {href === "/words" && <DueBadge due={due} />}
+                  {active && (
+                    <motion.span
+                      layoutId="desktop-nav-underline"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                      className="absolute inset-x-1 -bottom-px h-0.5 rounded-full bg-linear-to-r from-gold/60 via-gold to-gold/60 shadow-[0_0_8px_color-mix(in_srgb,var(--gold)_65%,transparent)]"
+                    />
+                  )}
                 </Link>
               );
             })}
@@ -98,7 +116,7 @@ export function SiteHeader() {
             {days > 0 && (
               <Link
                 href="/account"
-                className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-base hover:border-gold sm:gap-2 sm:px-3.5"
+                className="flex h-11 items-center gap-1.5 rounded-full border border-border bg-card/90 px-3 text-base transition-all duration-200 hover:border-gold hover:shadow-[0_0_16px_-6px_var(--gold)] sm:gap-2 sm:px-3.5"
               >
                 <FlameIcon className="size-[18px] fill-gold/30 text-gold" aria-hidden="true" />
                 {/* Named by its text ("3-day streak (your progress)"), so voice control can say what it shows. */}
@@ -130,10 +148,18 @@ export function SiteHeader() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative flex h-full flex-col items-center justify-center gap-1 font-heading text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase",
-                    active && "text-primary before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:rounded-full before:bg-gold",
+                    "relative flex h-full flex-col items-center justify-center gap-1 font-heading text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase transition-colors",
+                    active && "text-primary",
                   )}
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="mobile-nav-indicator"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      aria-hidden="true"
+                      className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-gold shadow-[0_0_8px_color-mix(in_srgb,var(--gold)_60%,transparent)]"
+                    />
+                  )}
                   <span className="relative">
                     <Icon className="size-[22px]" aria-hidden="true" />
                     {href === "/words" && <DueBadge due={due} className="absolute -top-2 -right-3.5" />}

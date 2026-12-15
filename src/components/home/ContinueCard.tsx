@@ -1,20 +1,22 @@
 "use client";
 
 import { BookOpenTextIcon, CircleHelpIcon, MicIcon, PlayIcon, ShuffleIcon, Volume2Icon } from "lucide-react";
+import { motion } from "motion/react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { getTopic } from "@/content";
+import { getTopic, ORNAMENT_ART } from "@/content";
 import { lookUpPassage, useHistory, useMyPassages } from "@/lib/history";
 import { continueReading } from "@/lib/progress";
 import { requestResume } from "@/lib/reading-session";
 import { cn } from "@/lib/utils";
 
 const cardShell =
-  "relative flex flex-col gap-4 overflow-hidden rounded-lg bg-[radial-gradient(120%_140%_at_20%_0%,var(--leather),var(--leather-deep)_70%)] p-5 text-leather-ink shadow-[inset_0_0_0_6px_var(--leather-rim),inset_0_0_0_7px_rgb(201_162_74/0.45)] sm:p-7 dark:shadow-[inset_0_0_0_6px_var(--leather-rim),inset_0_0_0_7px_rgb(201_162_74/0.6),0_0_0_1px_rgb(201_162_74/0.25),0_22px_48px_-24px_rgb(0_0_0/0.9)]";
+  "relative flex flex-col gap-4 overflow-hidden rounded-xl bg-[radial-gradient(120%_140%_at_20%_0%,var(--leather),var(--leather-deep)_70%)] p-5 text-leather-ink shadow-[inset_0_0_0_6px_var(--leather-rim),inset_0_0_0_7px_rgb(201_162_74/0.45),0_12px_32px_-20px_rgb(0_0_0/0.6)] transition-shadow duration-300 sm:p-7 dark:shadow-[inset_0_0_0_6px_var(--leather-rim),inset_0_0_0_7px_rgb(201_162_74/0.6),0_0_0_1px_rgb(201_162_74/0.25),0_22px_48px_-24px_rgb(0_0_0/0.9)]";
 
 const seal =
-  "seal h-12 gap-2 rounded-full bg-seal px-6 font-heading tracking-wide text-leather-ink [--primary:var(--seal)] hover:bg-seal hover:brightness-110 disabled:opacity-80";
+  "seal h-12 gap-2 rounded-full bg-seal px-6 font-heading tracking-wide text-leather-ink [--primary:var(--seal)] transition-all duration-200 hover:bg-seal hover:brightness-110 hover:shadow-[0_0_20px_-4px_rgb(201_162_74/0.55)] active:scale-[0.98] disabled:opacity-80";
 
 /** How a session goes, for someone who hasn't finished a passage yet. */
 const STEPS = [
@@ -22,6 +24,23 @@ const STEPS = [
   { Icon: MicIcon, text: "Read it aloud: “Check me” marks the words it hears." },
   { Icon: CircleHelpIcon, text: "Answer one question, and keep the new words." },
 ] as const;
+
+function LeatherOrnament() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute top-1/2 right-2 h-52 w-52 -translate-y-1/2 opacity-[0.15] select-none sm:right-4 sm:h-60 sm:w-60"
+    >
+      <Image
+        src={ORNAMENT_ART.rosetteMedallion}
+        alt=""
+        fill
+        sizes="240px"
+        className="artwork-dark [mask-image:radial-gradient(circle_at_50%_50%,#000_18%,transparent_68%)] object-contain"
+      />
+    </div>
+  );
+}
 
 /**
  * The dark "leather" card at the top of the library: resume the passage left
@@ -41,10 +60,17 @@ export function ContinueCard({ onSurprise, surprising }: { onSurprise: () => voi
 
   if (!current || !passage || !topic) {
     return (
-      <section aria-labelledby="start-title" className={cardShell}>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+      <motion.section
+        aria-labelledby="start-title"
+        initial={{ opacity: 0.94, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className={cardShell}
+      >
+        <LeatherOrnament />
+        <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="flex flex-1 flex-col gap-2">
-            <h2 id="start-title" className="font-sans text-[26px] sm:text-[30px] leading-tight font-semibold text-balance text-leather-ink">
+            <h2 id="start-title" className="font-sans text-[26px] leading-tight font-semibold text-balance text-leather-ink sm:text-[30px]">
               {firstVisit ? "Read a passage aloud, a few minutes a day" : "Ready for another passage?"}
             </h2>
             <p className="max-w-[60ch] font-serif text-[17px] text-leather-mute italic sm:text-lg">
@@ -57,7 +83,7 @@ export function ContinueCard({ onSurprise, surprising }: { onSurprise: () => voi
         </div>
 
         {firstVisit && (
-          <div className="flex flex-col gap-2.5 border-t border-leather-line pt-4 sm:gap-3">
+          <div className="relative z-10 flex flex-col gap-2.5 border-t border-leather-line pt-4 sm:gap-3">
             <ol className="grid gap-x-6 gap-y-2.5 md:grid-cols-3">
               {STEPS.map(({ Icon, text }) => (
                 <li key={text} className="flex items-start gap-2.5 text-[15px] leading-snug text-leather-ink sm:text-[16px]">
@@ -74,7 +100,7 @@ export function ContinueCard({ onSurprise, surprising }: { onSurprise: () => voi
             </p>
           </div>
         )}
-      </section>
+      </motion.section>
     );
   }
 
@@ -85,8 +111,15 @@ export function ContinueCard({ onSurprise, surprising }: { onSurprise: () => voi
   };
 
   return (
-    <section aria-labelledby="continue-title" className={cn(cardShell, "sm:flex-row sm:items-center")}>
-      <div className="flex flex-1 flex-col gap-2">
+    <motion.section
+      aria-labelledby="continue-title"
+      initial={{ opacity: 0.94, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className={cn(cardShell, "sm:flex-row sm:items-center")}
+    >
+      <LeatherOrnament />
+      <div className="relative z-10 flex flex-1 flex-col gap-2">
         <h2 id="continue-title" className="font-sans text-[30px] leading-tight font-semibold text-balance text-leather-ink">
           <span className="sr-only">Continue reading: </span>
           {passage.title}
@@ -96,15 +129,20 @@ export function ContinueCard({ onSurprise, surprising }: { onSurprise: () => voi
           {subtopic && ` · ${subtopic.name}`}
         </p>
         <div className="mt-1 flex items-center gap-3">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-leather-line" aria-hidden="true">
-            <div className="h-full rounded-full bg-linear-to-r from-burgundy to-gold" style={{ width: `${percent}%` }} />
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-leather-line" aria-hidden="true">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${percent}%` }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              className="h-full rounded-full bg-linear-to-r from-burgundy to-gold"
+            />
           </div>
           <span className="text-[15px] text-leather-mute tabular-nums">{percent}% read</span>
         </div>
       </div>
-      <Button onClick={resume} disabled={resuming} className={seal}>
+      <Button onClick={resume} disabled={resuming} className={cn(seal, "relative z-10")}>
         <PlayIcon className="size-4 fill-current" aria-hidden="true" /> {resuming ? "Opening…" : "Resume"}
       </Button>
-    </section>
+    </motion.section>
   );
 }
