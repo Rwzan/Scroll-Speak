@@ -144,4 +144,13 @@ describe("missedWords (end screen practise list)", () => {
   it("caps the list", () => {
     expect(missedWords(tokens, new Set(), 2)).toEqual(["Venus", "single"]);
   });
+
+  it("leaves out numbers and very common words, and keeps at most 8 by default", () => {
+    const more = tokenize(["Around 465 degrees, like a blanket, the thick atmosphere traps heat over every planet surface, keeping oceans boiling, burning, glowing, shining."]);
+    const list = missedWords(more, new Set());
+    expect(list).not.toContain("465");
+    expect(list).not.toContain("Around");
+    expect(list).not.toContain("like");
+    expect(list.length).toBeLessThanOrEqual(8);
+  });
 });

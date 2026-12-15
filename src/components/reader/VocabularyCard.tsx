@@ -45,6 +45,11 @@ export function VocabularyCard({ entry, saved, onSpeak, onToggleSave }: Props) {
         {entry.arabic}
       </div>
       <div className="text-[17px] text-paper-mute">{entry.definition}</div>
+      {saved && (
+        <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-paper-accent">
+          <BookmarkCheckIcon className="size-4" aria-hidden="true" /> Saved to My words
+        </p>
+      )}
     </div>
   );
 }

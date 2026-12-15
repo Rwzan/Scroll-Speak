@@ -165,3 +165,14 @@ export async function gotoReady(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator("html")).toHaveAttribute("data-hydrated", "");
 }
+
+/**
+ * The reader opens idle (ADR-35): the reader chooses how to start. This presses
+ * "Start reading" (or "Read aloud", which switches Check me on first).
+ */
+export async function startReading(page: Page, { aloud = false }: { aloud?: boolean } = {}) {
+  await page
+    .getByRole("region", { name: "Reading stage" })
+    .getByRole("button", { name: aloud ? "Read aloud" : /^(Start reading|Continue)$/ })
+    .click();
+}

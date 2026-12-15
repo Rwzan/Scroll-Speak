@@ -6,8 +6,9 @@ import { TeleprompterEngine } from "@/lib/teleprompter/engine";
 import { COUNTDOWN_FROM, COUNTDOWN_STEP_MS, END_DELAY_MS } from "@/lib/teleprompter/timing";
 
 /**
- * idle: waiting for Play (reduced motion, or after a restart with reduced motion)
- * countdown: 3-2-1 before scrolling · playing · paused · ended
+ * idle: waiting for the reader to start (always on arrival: the reader chooses
+ * when, and whether to read aloud) · countdown: 3-2-1 before scrolling ·
+ * playing · paused · ended
  */
 export type TeleprompterStatus = "idle" | "countdown" | "playing" | "paused" | "ended";
 
@@ -23,6 +24,8 @@ type Options = {
   onRestart?: () => void;
   /** Keyboard shortcuts are active unless this is false (e.g. while the end screen is shown). */
   keyboard?: boolean;
+  /** H: hear the line on the reading line (the keyboard way to "tap a word"). */
+  onHearLine?: () => void;
 };
 
 /** Seek step for ← / → (fraction of the passage). */
@@ -51,7 +54,7 @@ function clearTimers(timers: number[]) {
  * animates the DOM directly; React state changes only for the status and the
  * countdown number. Mount with `key={passage.id}`.
  */
-export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, keyboard = true }: Options) {
+export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, keyboard = true, onHearLine }: Options) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<HTMLDivElement>(null);
@@ -62,9 +65,9 @@ export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, 
   const timersRef = useRef<number[]>([]);
 
   const reducedMotion = useReducedMotion();
-  // null = just mounted: "countdown", or "idle" with reduced motion (no countdown, wait for Play).
+  // null = just mounted: idle, waiting for the reader to start.
   const [state, setState] = useState<TeleprompterStatus | null>(null);
-  const status: TeleprompterStatus = state ?? (reducedMotion ? "idle" : "countdown");
+  const status: TeleprompterStatus = state ?? "idle";
   const [count, setCount] = useState(COUNTDOWN_FROM);
 
   const onRestartRef = useRef(onRestart);
@@ -117,8 +120,6 @@ export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, 
     let alive = true;
     document.fonts?.ready.then(() => alive && remeasure());
 
-    if (!prefersReducedMotion()) startCountdown(engine);
-
     return () => {
       alive = false;
       resize.disconnect();
@@ -158,12 +159,27 @@ export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, 
     }
   }, []);
 
-  /** Play/pause. Ignored during the countdown. After the end, plays again from the top. */
+  /** From idle: the 3-2-1, then scrolling (straight to scrolling with reduced motion). */
+  const begin = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    clearTimers(timersRef.current);
+    if (prefersReducedMotion()) {
+      play();
+      return;
+    }
+    setCount(COUNTDOWN_FROM);
+    setState("countdown");
+    startCountdown(engine);
+  }, [play, startCountdown]);
+
+  /** Play/pause. Ignored during the countdown. Idle starts with the countdown; after the end, plays again from the top. */
   const toggle = useCallback(() => {
     if (status === "countdown") return;
-    if (engineRef.current?.isPlaying) pause();
+    if (status === "idle") begin();
+    else if (engineRef.current?.isPlaying) pause();
     else play();
-  }, [status, pause, play]);
+  }, [status, pause, play, begin]);
 
   /** Back to the first line; then the countdown, or idle with reduced motion. */
   const restart = useCallback(() => {
@@ -210,7 +226,24 @@ export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, 
     [afterSeek],
   );
 
+  /** ↑ / ↓: one line back or forward (paused afterwards, like a seek). */
+  const stepLine = useCallback(
+    (delta: number) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      clearTimers(timersRef.current);
+      engine.stepLine(delta);
+      afterSeek(engine);
+    },
+    [afterSeek],
+  );
+
   const getProgress = useCallback(() => engineRef.current?.progress ?? 0, []);
+  const currentWordIndex = useCallback(() => engineRef.current?.currentWordIndex() ?? 0, []);
+  const currentLineWords = useCallback(() => engineRef.current?.currentLineWords() ?? [], []);
+
+  /** Space pressed on a stage button plays/pauses; its own activation (on keyup) is cancelled. */
+  const spaceTookOver = useRef(false);
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -218,26 +251,52 @@ export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, 
     if (target?.closest("input, textarea, select, [contenteditable='true'], [role='menu'], [role='dialog']")) return;
 
     if (e.key === "Escape") {
-      onExit?.(); // always, also on the end screen
+      // While reading, Escape pauses first; a second Escape (or one when stopped) leaves.
+      if (keyboard && (status === "playing" || status === "countdown")) {
+        if (status === "countdown") {
+          clearTimers(timersRef.current);
+          setState("idle");
+        } else pause();
+        return;
+      }
+      onExit?.();
       return;
     }
     if (!keyboard || target?.closest("[role='slider']")) return; // the scrubber handles its own keys
 
-    if (e.code === "Space" && !target?.closest("button, a")) {
+    if (e.code === "Space") {
+      // Everywhere on the stage, Space is play/pause, also when a button has focus.
       e.preventDefault();
-      toggle();
+      if (target?.closest("button")) spaceTookOver.current = true;
+      if (!e.repeat) toggle();
     } else if (e.key === "r" || e.key === "R") {
       restart();
+    } else if (e.key === "h" || e.key === "H") {
+      onHearLine?.();
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       seek(getProgress() + (e.key === "ArrowRight" ? KEY_SEEK : -KEY_SEEK));
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      stepLine(e.key === "ArrowDown" ? 1 : -1);
     }
   });
 
   useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKeyDown(e);
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
+    const down = (e: KeyboardEvent) => onKeyDown(e);
+    // A focused button activates on keyup: cancel that when Space already played or paused.
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space" && spaceTookOver.current) {
+        e.preventDefault();
+        spaceTookOver.current = false;
+      }
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
   }, []);
 
   return {
@@ -251,11 +310,15 @@ export function useTeleprompter({ wpm, startAt = 0, onExit, onEnded, onRestart, 
     count,
     reducedMotion,
     play,
+    begin,
     pause,
     toggle,
     restart,
     seek,
     seekToWord,
+    stepLine,
     getProgress,
+    currentWordIndex,
+    currentLineWords,
   };
 }

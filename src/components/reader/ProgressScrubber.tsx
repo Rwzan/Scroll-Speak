@@ -77,15 +77,15 @@ export function ProgressScrubber({ ref, elapsedRef, totalRef, getProgress, onSee
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
-        className="group relative flex h-6 flex-1 cursor-pointer touch-none items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group relative flex h-11 flex-1 cursor-pointer touch-none items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
         style={{ ["--progress" as string]: 0 }}
       >
-        <div className="relative h-1 w-full overflow-hidden rounded-full bg-stage-line/60 transition-[height] group-hover:h-1.5">
+        <div className="relative h-1 w-full overflow-hidden rounded-full bg-word-ahead transition-[height] group-hover:h-1.5">
           <div
             className="absolute inset-y-0 left-0 w-[calc(var(--progress)*100%)] rounded-full bg-linear-to-r from-burgundy to-gold"
           />
         </div>
-        <div className="pointer-events-none absolute top-1/2 left-[calc(var(--progress)*100%)] size-3.5 -translate-1/2 rounded-full bg-gold-soft shadow-[0_0_0_4px_color-mix(in_srgb,var(--gold-soft)_25%,transparent)] transition-transform group-hover:scale-125" />
+        <div className="pointer-events-none absolute top-1/2 left-[calc(var(--progress)*100%)] size-3.5 -translate-1/2 rounded-full bg-burgundy shadow-[0_0_0_4px_color-mix(in_srgb,var(--burgundy)_22%,transparent)] dark:bg-gold-soft dark:shadow-[0_0_0_4px_color-mix(in_srgb,var(--gold-soft)_25%,transparent)] transition-transform group-hover:scale-125" />
       </div>
       <span ref={totalRef} className="w-10">
         0:00

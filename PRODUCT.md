@@ -12,7 +12,7 @@ Arabic-speaking adults learning English on their own (self-study), on a phone or
 
 ## Product Purpose
 
-Scroll & Speak is English reading and speaking practice. A passage scrolls like a teleprompter at the reader's pace; they can listen to it, read it aloud while the browser checks which words it heard, save words, and answer a question at the end.
+Scroll & Speak is English reading and speaking practice. A passage scrolls like a teleprompter at the reader's pace once they choose to start (Start reading, or Read aloud with Check me); they can listen to it, read it aloud while the browser checks which words it heard, save words, and answer a question at the end.
 
 A good session leaves the reader having:
 - understood what they read (the comprehension question),
@@ -32,7 +32,7 @@ Self-study, alone, often on a phone; sometimes reading aloud in a quiet room wit
 
 - Curated library: 8 topics, 32 passages, each with three vocabulary words (English meaning + Arabic translation) and a comprehension question.
 - AI passages (Google Gemini): topic, optional cultural angle and region, three lengths; 10 a day per person. They join the shared library with a Report button.
-- Reader: countdown, scrolling at 110/140/170 words a minute, current-word highlight, pause/restart/scrub, text size, tap a word to hear it, listen to the passage, Check me (speech recognition; missed words in red).
+- Reader: countdown, scrolling at 110/140/170 words a minute, current-line highlight on a reading band, pause/restart/scrub, text size, tap a word to hear it, listen to the passage, Check me (speech recognition; missed words in red).
 - My words: saved words with spaced-repetition review.
 - Progress (`/account`): streaks, calendar, per-topic progress, quiz results, history.
 - Optional Google accounts sync history and words; everything works without an account.

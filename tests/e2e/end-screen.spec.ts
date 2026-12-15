@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freezeClock, installFakes, stepUntilUrl, waitForReader } from "./fakes";
+import { freezeClock, installFakes, startReading, stepUntilUrl, waitForReader } from "./fakes";
 
 /** The "Well read" screen after the last line, with fake speech and a frozen clock. */
 
@@ -12,6 +12,7 @@ async function readToTheEnd(page: Page, beforeEnd?: () => Promise<void>) {
   await freezeClock(page);
   await page.goto(PASSAGE);
   await waitForReader(page);
+  await startReading(page);
   await page.clock.runFor(2100); // countdown
   await beforeEnd?.();
   await page.clock.runFor(60_000); // the whole passage, and the hold on the last line
@@ -22,10 +23,14 @@ async function readToTheEnd(page: Page, beforeEnd?: () => Promise<void>) {
   await expect(endScreen(page)).toBeVisible();
 }
 
-test("shows the vocabulary with Arabic, speaks a word, and focuses New passage", async ({ page }) => {
+test("opens at the top on Well read, shows the vocabulary with Arabic, and speaks a word", async ({ page }) => {
   await readToTheEnd(page);
-  await expect(endScreen(page).getByRole("button", { name: "New passage" })).toBeFocused();
-  await expect(endScreen(page).getByText("Here are three useful words from the passage.")).toBeVisible();
+  await expect(endScreen(page).getByRole("heading", { name: "Well read" })).toBeFocused();
+  await expect(endScreen(page).getByRole("heading", { name: "Well read" })).toBeInViewport();
+  await expect(endScreen(page).getByText(/^Answer the question, then meet three useful words/)).toBeVisible();
+  await expect(endScreen(page).getByRole("heading", { name: "Words from the passage" })).toBeVisible();
+  // The stage behind is out of reach
+  expect(await stage(page).getByRole("button", { name: "Listen" }).evaluate((el) => el.closest("[inert]") !== null)).toBe(true);
   await expect(endScreen(page).getByRole("button", { name: /^Hear / })).toHaveCount(3);
   await expect(endScreen(page).getByText("محور")).toBeVisible();
   await expect(endScreen(page).getByText("the imaginary line an object spins around")).toBeVisible();
@@ -45,6 +50,8 @@ test("saving a vocabulary word puts it in My words", async ({ page }) => {
     "aria-pressed",
     "true",
   );
+  await expect(endScreen(page).getByText("Saved to My words")).toBeVisible();
+  await expect(endScreen(page).getByText("Saved axis to My words.")).toBeAttached(); // for screen readers
 
   await endScreen(page).getByRole("link", { name: "My words" }).click();
   await stepUntilUrl(page, "/words");
@@ -57,7 +64,7 @@ test("with Check me: the score, the words to practise, and saving one", async ({
     await stage(page).getByRole("button", { name: "Check me" }).click();
     await page.evaluate(() => window.__say(0, "on venus a single day", true));
   });
-  await expect(endScreen(page).getByText(/^You said 5 of \d+ words clearly\. Here are three words/)).toBeVisible();
+  await expect(endScreen(page).getByText(/^Check me heard 5 of \d+ words\. Missed words are only a hint/)).toBeVisible();
 
   const practise = endScreen(page).getByRole("region", { name: "Words to practise" });
   await expect(practise).toBeVisible();
@@ -107,8 +114,8 @@ test("coming back to a finished passage starts it fresh", async ({ page }) => {
   await stepUntilUrl(page, PASSAGE);
   await waitForReader(page);
   await expect(endScreen(page)).toHaveCount(0);
-  await expect(stage(page).getByTestId("countdown")).toHaveText("3");
-  await expect(stage(page)).toHaveAttribute("data-status", "countdown");
+  await expect(stage(page)).toHaveAttribute("data-status", "idle"); // fresh: waiting for the reader
+  await startReading(page);
   await page.clock.runFor(2100);
   await expect(stage(page)).toHaveAttribute("data-status", "playing");
 });
