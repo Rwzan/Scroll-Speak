@@ -632,7 +632,7 @@ Each phase ends with something that can be checked on its own. Don't start the n
 - Deploy to Vercel with every variable in §6 set. In Google Cloud, set up the OAuth consent screen and add the production redirect URI (`https://<domain>/api/auth/callback/google`). Verify the sending domain in Resend.
 - Rewrite the README for v2: setup, environment variables, scripts, deployment, and updated privacy notes (passage requests go to Google Gemini, accounts store name and email).
 - **Done when:** the production smoke test passes on desktop and mobile, both signed out and signed in, and the Lighthouse accessibility score is ≥ 95.
-- ✅ README rewritten for v2. Lighthouse (local production build): accessibility 100 on every page, best practices 100, SEO 100 (except `/signin`, which is `noindex` on purpose). Dark-mode burgundy was lightened to pass contrast. The production smoke test is in the Phase 9 pull request.
+- ✅ README rewritten for v2. Lighthouse (local production build): accessibility 100 on every page, best practices 100, SEO 100 (except `/signin`, which is `noindex` on purpose). Dark-mode burgundy was lightened to pass contrast. The production smoke test is `npm run test:smoke` (`tests/smoke`, desktop and phone, signed out, read-only; `SMOKE_URL` picks the site). Signing in is checked by hand.
 
 ---
 

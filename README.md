@@ -65,6 +65,7 @@ Optional tuning: `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `QUOTA_DAILY_LIMIT`, `
 | `npm run typecheck` | Generates route types, then runs TypeScript |
 | `npm test` | Unit and API tests (Vitest) |
 | `npm run test:e2e` | End-to-end tests (Playwright) against a production build |
+| `npm run test:smoke` | Read-only checks of the live site on desktop and a phone (`SMOKE_URL` to point elsewhere) |
 | `npm run db:generate` | Writes a new SQL migration to `drizzle/` after a change to `src/db/schema.ts` |
 | `npm run sample:passages` | Generates 10 passages from a running server into `samples/` for review |
 
