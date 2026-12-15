@@ -188,3 +188,45 @@ test("the header and the home page lead to the generate page", async ({ page }) 
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Write" })).toHaveAttribute("href", "/generate");
   await expect(page.getByRole("link", { name: /Write a new passage/ })).toHaveAttribute("href", "/generate");
 });
+
+test.describe("streamed answers (Phase 8)", () => {
+  const ndjson = (...events: unknown[]) => events.map((e) => JSON.stringify(e)).join("\n") + "\n";
+
+  async function mockStream(page: Page, body: string) {
+    const accepts: (string | undefined)[] = [];
+    await page.route("**/api/passages/quota", (route) =>
+      route.fulfill({ json: { remaining: 7, limit: 10, resetAt: RESET }, headers: quotaHeaders(7) }),
+    );
+    await page.route("**/api/passages/generate", (route) => {
+      accepts.push(route.request().headers()["accept"]);
+      return route.fulfill({ status: 200, body, headers: { ...quotaHeaders(6), "content-type": "application/x-ndjson; charset=utf-8" } });
+    });
+    return accepts;
+  }
+
+  test("the passage at the end of the stream opens", async ({ page }) => {
+    await installFakes(page, { recognition: false });
+    const accepts = await mockStream(
+      page,
+      ndjson(
+        { type: "preview", title: PASSAGE.title },
+        { type: "preview", title: PASSAGE.title, subject: PASSAGE.subject },
+        { type: "passage", passage: PASSAGE, shared: true },
+      ),
+    );
+    await openGenerate(page);
+    await page.getByRole("button", { name: "Write my passage" }).click();
+    await stepUntilUrl(page, `/read/${ID}`);
+    expect(accepts).toEqual(["application/x-ndjson"]);
+    await waitForReader(page);
+    await expect(page.getByRole("heading", { name: "Picnics under the blossoms" })).toBeVisible();
+  });
+
+  test("an error at the end of the stream is explained, and the refund shows", async ({ page }) => {
+    await mockStream(page, ndjson({ type: "preview", title: "Half a passage" }, { type: "error", error: "generation_failed", remaining: 7 }));
+    await openGenerate(page);
+    await page.getByRole("button", { name: "Write my passage" }).click();
+    await stepUntilVisible(page, page.getByRole("alert").getByText(/The scribe couldn’t finish this passage/));
+    await expect(page.getByText(/7\s+of 10 new passages left today/)).toBeVisible();
+  });
+});

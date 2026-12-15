@@ -1,4 +1,4 @@
-import { MockLanguageModelV4 } from "ai/test";
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import type { GeneratedPassage } from "@/lib/schemas/passage";
 
 /** A passage that passes every check for length "standard" (80 words, 3 vocabulary items). */
@@ -30,22 +30,41 @@ export function goodPassage(): GeneratedPassage {
 
 export type Scripted = GeneratedPassage | string | Error;
 
-/** A mock Gemini: each call returns the next scripted response (an object as JSON, raw text, or a thrown error). */
+const USAGE = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 20, text: 20, reasoning: undefined },
+};
+
+/**
+ * A mock Gemini: each call returns the next scripted response (an object as
+ * JSON, raw text, or a thrown error), whole or streamed in small pieces.
+ */
 export function scriptedModel(...responses: Scripted[]) {
   let call = 0;
+  const next = () => {
+    const response = responses[Math.min(call++, responses.length - 1)];
+    if (response instanceof Error) throw response;
+    return typeof response === "string" ? response : JSON.stringify(response);
+  };
   return new MockLanguageModelV4({
-    doGenerate: async () => {
-      const next = responses[Math.min(call++, responses.length - 1)];
-      if (next instanceof Error) throw next;
-      const text = typeof next === "string" ? next : JSON.stringify(next);
+    doGenerate: async () => ({
+      content: [{ type: "text", text: next() }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: USAGE,
+      warnings: [],
+    }),
+    doStream: async () => {
+      const text = next();
+      const pieces = text.match(/[\s\S]{1,12}/g) ?? [];
       return {
-        content: [{ type: "text", text }],
-        finishReason: { unified: "stop", raw: undefined },
-        usage: {
-          inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
-          outputTokens: { total: 20, text: 20, reasoning: undefined },
-        },
-        warnings: [],
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "text-start" as const, id: "t" },
+            ...pieces.map((delta) => ({ type: "text-delta" as const, id: "t", delta })),
+            { type: "text-end" as const, id: "t" },
+            { type: "finish" as const, finishReason: { unified: "stop" as const, raw: undefined }, usage: USAGE },
+          ],
+        }),
       };
     },
   });

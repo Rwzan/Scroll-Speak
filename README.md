@@ -1,266 +1,130 @@
 # Scroll & Speak
 
-Scroll & Speak is a browser-based English reading and speaking practice app presented as an illuminated, leather-bound book. It combines timed scrolling passages, text-to-speech playback, microphone-assisted word tracking, reading speed controls, and bilingual vocabulary summaries.
+English reading and speaking practice, presented as an illuminated, leather-bound book. A passage scrolls like a teleprompter at your pace; you can listen to it, read it aloud while the browser checks which words it heard, save words to review later, and answer a question at the end.
 
-> **Migration in progress.** The app is being rebuilt with Next.js. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the plan and roadmap. The original static app, which this README describes, now lives in [`legacy/index.html`](legacy/index.html) and still works when you open it directly. Where this README says `index.html`, read `legacy/index.html`.
->
-> To run the new app: `npm install`, then `npm run dev`, then open <http://localhost:3000>. Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. The README will be rewritten for v2 in Phase 9.
-
-The original project is a dependency-free static site: the complete interface, content library, styling, and application logic live in [`legacy/index.html`](legacy/index.html).
+**Live:** <https://scroll-speak-sand.vercel.app>
 
 ## Features
 
-- Animated opening-book introduction with reduced-motion support
-- 8 learning topics and 32 curated reading passages
-- Category and subtopic selection
-- Random “Surprise me” passage selection
-- Automatic scrolling with 110, 140, and 170 words-per-minute modes
-- Three-second countdown before playback begins
-- Word-level highlighting as the passage advances
-- Click-to-hear individual words
-- Full-passage text-to-speech playback
-- Optional speech-recognition check for spoken words
-- End-of-passage vocabulary cards with English meanings and Arabic translations
-- Previous and next passage controls
-- Pause, restart, and progress controls
-- Keyboard shortcuts
-- Light and dark color schemes
-- Responsive desktop and mobile layouts
-- Persistent reading-speed preference through `localStorage`
+- **A curated library:** 8 topics and 32 passages, each with three vocabulary words (English meaning and Arabic translation) and a comprehension question.
+- **Passages written for you:** pick a topic, and optionally a cultural angle and a region, and Google Gemini writes a new passage in the library's style (10 a day). The title and subject appear while it is being written. Every generated passage joins the shared library for all readers, labelled "AI-generated · from readers", with a Report button.
+- **The reader:** a three-second countdown, then the text scrolls at 110, 140 or 170 words a minute, with the current word highlighted. You can pause, restart, scrub, change the text size, tap any word to hear it, or listen to the whole passage.
+- **Check me:** read aloud, and the words the browser recognises are marked; words passed without being heard turn red and can be saved for practice.
+- **My words:** saved words come back for review on a simple spaced-repetition schedule.
+- **Progress:** a daily streak, a 12-week reading calendar, progress per topic, quiz results, and your reading history with "read again".
+- **Optional accounts:** sign in with Google to keep your history, streak and words on every device. Everything works without an account.
+- **For every screen and reader:** phones (with a bottom tab bar), tablets and desktop; light and dark themes; keyboard shortcuts; reduced-motion support; a Lighthouse accessibility score of 100 on every page.
 
-## Included Topics
+## Tech stack
 
-| Topic | Example subtopics |
+| Area | Choice |
 | --- | --- |
-| Space | Planets; Stars & galaxies |
-| Human Body | The brain; Body facts |
-| History | Ancient world; Inventions |
-| Psychology | Habits & mind; People & society |
-| Nature & Animals | Ocean; Animals |
-| Business & Money | Famous companies; Money & economics |
-| Language & Culture | Words; Food & traditions |
-| Technology | The internet; Computers & AI |
+| Framework | [Next.js 16](https://nextjs.org) (App Router), React 19, TypeScript |
+| Styling | Tailwind CSS 4, [shadcn/ui](https://ui.shadcn.com) on Base UI |
+| AI | [AI SDK](https://ai-sdk.dev) with Google Gemini, with a lighter fallback model |
+| Database | Postgres on [Neon](https://neon.tech), [Drizzle ORM](https://orm.drizzle.team) |
+| Accounts | [Better Auth](https://www.better-auth.com) with Google sign-in |
+| Daily quota | [Upstash Redis](https://upstash.com) |
+| Speech | The browser's Web Speech API (speech synthesis and recognition) |
+| Tests | Vitest (unit and API, with PGlite for Postgres) and Playwright (end to end) |
+| Hosting | Vercel |
 
-Every passage includes a title, English reading text, and three vocabulary entries. Each vocabulary entry contains an English word, an English definition, and an Arabic translation.
+[`ARCHITECTURE.md`](ARCHITECTURE.md) explains the design and records every decision (ADRs).
 
-## How to Use
+## Getting started
 
-1. Open `index.html` in a modern browser.
-2. Wait for the introductory book animation or select **Enter** to skip it.
-3. Choose **Surprise me** or select a topic.
-4. Choose a subtopic, or choose the category-wide option.
-5. Use the reader controls to:
-   - Pause or resume the scrolling text
-   - Restart the passage
-   - Change reading speed
-   - Hear the complete passage
-   - Open the microphone check
-   - Move to another passage
-6. Tap an individual word in the reader to hear that word spoken.
-7. At the end of the passage, review the vocabulary and use its speaker buttons.
+You need Node.js 24 or later.
 
-## Controls
-
-| Control or key | Action |
-| --- | --- |
-| `Space` | Pause or resume while the reading stage is active |
-| `R` | Restart the current passage |
-| `Escape` | Close the reading stage or topic dialog |
-| `Enter` | Skip the introduction |
-| Speaker button | Hear the selected word or passage |
-| “Check me” | Start or stop browser speech recognition |
-
-The `Escape` behavior also closes the topic selection sheet when it is open.
-
-## Running Locally
-
-No build step or package installation is required.
-
-### Option 1: Open the file directly
-
-Open [`index.html`](index.html) in a browser.
-
-### Option 2: Use a local server
-
-Run a static server from the project directory:
-
-```powershell
-cd C:\Users\نوران\Downloads\Scroll-Speak
-python -m http.server 5500
+```bash
+npm install
+cp .env.example .env.local   # optional: see below
+npm run dev
 ```
 
-Then visit <http://localhost:5500>.
+Open <http://localhost:3000>.
 
-You can also use the VS Code **Live Server** extension or any other local static-file server.
+With no environment variables at all, the library, the reader, speech, My words and Progress all work. Each variable turns on one more part:
 
-> A local web server is recommended for consistent browser permissions and reliable speech-recognition behavior.
+| Variables | Turns on |
+| --- | --- |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Writing new passages. Without it, the Write page says it isn't available. |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL`, `KV_REST_API_TOKEN`) | A daily quota shared by all server instances. Without them, it is counted in memory. |
+| `DATABASE_URL` | The shared library of generated passages. |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (and `DATABASE_URL`) | Sign-in with Google. Without all of them, no Sign in button appears. |
 
-## Deployment
+Optional tuning: `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `QUOTA_DAILY_LIMIT`, `QUOTA_DAILY_LIMIT_USER`, `QUOTA_IP_DAILY_LIMIT`, `QUOTA_TZ` and `QUOTA_IP_SALT`. [`.env.example`](.env.example) describes each one. All variables are server-only.
 
-Because the app is entirely static, it can be deployed to GitHub Pages, Netlify, Cloudflare Pages, Vercel, or another static hosting provider.
+## Scripts
 
-For GitHub Pages:
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Applies database migrations (when `DATABASE_URL` is set), then builds for production |
+| `npm start` | Serves the production build |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Generates route types, then runs TypeScript |
+| `npm test` | Unit and API tests (Vitest) |
+| `npm run test:e2e` | End-to-end tests (Playwright) against a production build |
+| `npm run test:smoke` | Read-only checks of the live site on desktop and a phone (`SMOKE_URL` to point elsewhere) |
+| `npm run db:generate` | Writes a new SQL migration to `drizzle/` after a change to `src/db/schema.ts` |
+| `npm run sample:passages` | Generates 10 passages from a running server into `samples/` for review |
 
-1. Push the repository to GitHub.
-2. Open **Settings > Pages**.
-3. Select the repository’s deployment branch and the root folder.
-4. Save and wait for GitHub Pages to publish the site.
+The end-to-end tests run with a frozen clock and mocked speech and network, so they need no API key or database. Run `npx playwright install chromium` once before the first run. CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs every check on each pull request.
 
-No environment variables or server-side configuration are required.
+## Deploying
 
-## Browser Support
+The site is built for Vercel:
 
-### Core reading experience
+1. Import the repository in Vercel.
+2. Add the integrations: **Neon** (sets `DATABASE_URL`) and **Upstash Redis** (sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`).
+3. Add `GOOGLE_GENERATIVE_AI_API_KEY` and a random `QUOTA_IP_SALT`.
+4. For sign-in, create an OAuth client in Google Cloud (**APIs & Services → Credentials → OAuth client ID**, type Web application). Add the authorised redirect URI `https://<your-domain>/api/auth/callback/google`, and publish the app on the consent screen. Then add `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BETTER_AUTH_URL` (`https://<your-domain>`) and `BETTER_AUTH_SECRET`. Mark the secrets as Sensitive.
+5. Deploy. The build applies any new migrations before building.
 
-The core app requires a modern browser with support for:
+Sign-in works only on the address registered with Google, not on preview deployments.
 
-- CSS `light-dark()` and custom properties
-- `ResizeObserver`
-- `requestAnimationFrame`
-- `localStorage`
-- the Web Speech API
+## Privacy
 
-### Text-to-speech
+- **Without an account,** your history, streak, saved words and settings stay in your browser (`localStorage`). To count the daily passages, the server sets one cookie with a random id and keeps a salted hash of your network address for a day.
+- **With an account,** we keep your name, email address and profile picture from Google, plus your reading history, quiz answers and saved words. You can delete your account on the Progress page at any time; that deletes all of it at once.
+- **Writing a passage** sends the topic, angle and region you choose to Google Gemini. The passage then joins the shared library, without your name.
+- **Speech:** listening uses your device's voices. "Check me" uses the browser's speech recognition, which may send audio to the browser maker (Chrome sends it to Google). The microphone is used only after you press Check me.
+- Fonts are served by the site itself; nothing is loaded from third-party font services.
 
-Full-passage and word playback uses `SpeechSynthesisUtterance` from the Web Speech API. The app requests an English (`en-US`) voice when one is available and otherwise uses the browser’s default English voice.
+The in-app [privacy page](https://scroll-speak-sand.vercel.app/privacy) says the same for readers.
 
-Available voices vary by operating system and browser.
+## Browser support
 
-### Speech recognition
+The reader works in current Chrome, Edge, Safari and Firefox. Listening needs speech synthesis, which all of them have; voices vary by device. **Check me** needs speech recognition, which works best in Chrome and Edge, and needs HTTPS (or `localhost`) and microphone permission. Where it is missing, the app says so and everything else keeps working.
 
-“Check me” uses `SpeechRecognition` or `webkitSpeechRecognition`. Support is currently strongest in Chrome and Edge.
+## Keyboard shortcuts (in the reader)
 
-Speech recognition:
+| Key | Action |
+| --- | --- |
+| `Space` | Pause or resume |
+| `R` | Restart the passage |
+| `Escape` | Close the reader or a dialog |
+| `Enter` | Skip the opening animation |
 
-- Requires secure context access over HTTPS or on `localhost`
-- Requires microphone permission
-- Uses the browser/operating system’s speech-recognition service
-- Cannot run in some browsers, private contexts, or unsupported environments
-
-If recognition is unavailable or blocked, the app displays a user-facing message and leaves the rest of the reading experience available.
-
-## Privacy and Data
-
-- Passage and vocabulary content is bundled in the page.
-- The app does not send reading selections to a project-owned backend.
-- Reading speed is stored locally in the browser under the `wpm` key.
-- Browser speech recognition may be processed by the browser vendor or operating system provider.
-- Microphone access is only requested after the user selects **Check me**.
-- Google Fonts are requested when the page is loaded, so the browser may send standard network information to Google Fonts.
-
-Review browser and hosting privacy policies if deploying speech-recognition or third-party-font features in a sensitive environment.
-
-## Project Structure
+## Project structure
 
 ```text
-Scroll-Speak/
-├── index.html    # Complete app: markup, styles, content, and JavaScript
-└── README.md     # Project documentation
+src/
+├── app/           # Pages (library, reader, write, my words, progress, sign-in, privacy) and API routes
+├── components/    # UI by area: home, reader, generate, words, account, layout
+├── content/       # The curated library, its questions and topics (the source of truth)
+├── db/            # Drizzle schema and connection
+├── hooks/         # Teleprompter, speech, generation
+└── lib/           # Teleprompter engine, AI generation and checks, quota, auth, history and sync
+drizzle/           # SQL migrations
+tests/             # unit/, api/ (Vitest) and e2e/ (Playwright)
+legacy/index.html  # The original single-file app, kept for reference
 ```
 
-The repository currently has no build configuration, source directory, package manifest, test suite, or server-side application.
+## Adding a passage
 
-## Code Organization
+Curated passages live in [`src/content/library.ts`](src/content/library.ts), and their questions in [`src/content/questions.ts`](src/content/questions.ts). A passage needs an `id` (a slug), a `title`, its `topicId` and `subtopicId`, the text in `paragraphs`, and three `vocabulary` entries with `term`, `definition` and `arabic`. `npm test` checks that every passage links to a real topic and subtopic, has Arabic translations and has a valid question. It also checks the number of passages, so update that count in [`tests/unit/content.test.ts`](tests/unit/content.test.ts) too.
 
-Although everything is in one file, [`index.html`](index.html) is organized into several distinct sections:
+## The original app
 
-- **Document metadata and introduction:** animated book and quote
-- **Home view:** topic grid and category selection
-- **Category sheet:** subtopic selection
-- **Reading stage:** scrolling viewport, controls, progress, and end screen
-- **Embedded styles:** themes, ornaments, responsive layout, and animations
-- **Embedded content:** `DATA`, topic icons, and vocabulary records
-- **Selection logic:** random passage selection and passage history
-- **Reader logic:** scrolling, timing, highlighting, speed, and keyboard controls
-- **Speech output:** word and passage playback
-- **Speech input:** microphone recognition and word matching
-- **End screen:** vocabulary cards and next-passage actions
-
-## Adding a Passage
-
-Add a new item to an existing subtopic in the `DATA` array inside [`index.html`](index.html):
-
-```js
-{
-  h: "Passage title",
-  p: "The complete English reading paragraph.",
-  v: [
-    ["word", "English meaning", "Arabic translation"],
-    ["second-word", "English meaning", "Arabic translation"],
-    ["third-word", "English meaning", "Arabic translation"]
-  ]
-}
-```
-
-For a complete reader-friendly passage:
-
-- Use clear sentence boundaries.
-- Keep the passage reasonably short enough for a mobile viewport.
-- Use plain HTML-free text in `p`.
-- Provide exactly three useful vocabulary entries when possible.
-- Escape any literal HTML characters through normal JavaScript string syntax.
-
-To add a topic, add an entry to `DATA` with:
-
-- A unique `id`
-- A display name
-- A CSS color
-- One or more subtopics
-- An icon entry in `IC`
-
-## Accessibility
-
-The interface includes:
-
-- Semantic buttons for interactive controls
-- Visible keyboard focus styles
-- Dialog and stage labels
-- Arabic text marked with `lang="ar"` and `dir="rtl"`
-- Reduced-motion handling for users who disable animations
-- Responsive text and control sizing
-
-Speech recognition and text-to-speech availability remain browser-dependent. An interface control should not be considered accessible when the underlying browser API is unavailable.
-
-## Validation and Testing
-
-Before publishing changes, perform a manual smoke test:
-
-1. Open the introduction and verify the skip button.
-2. Open every topic category.
-3. Start a passage using both a subtopic and “Surprise me.”
-4. Pause, resume, restart, and change reading speed.
-5. Tap a word to verify speech output.
-6. Test “Listen” and complete the passage.
-7. Test “Check me” in Chrome or Edge over `localhost` or HTTPS.
-8. Reach the end screen and test all vocabulary audio buttons.
-9. Test the next-passage, repeat, and back actions.
-10. Resize the browser and test narrow/mobile layouts.
-11. Test a browser where speech recognition is unavailable.
-
-For automated browser testing, the recommended approach is to serve the page through a local static server and use Playwright or Cypress. There is no project test runner configured today.
-
-## Troubleshooting
-
-### Microphone permission is blocked
-
-- Open the site through `localhost` or HTTPS.
-- Allow microphone access in the browser site settings.
-- Reload the page and try **Check me** again.
-- Use Chrome or Edge.
-
-### Speech audio does not play
-
-- Confirm that the browser and device volume are enabled.
-- Check whether system voices are installed.
-- Some browsers block speech until a user gesture; use a visible control button to start playback.
-- Try another browser or operating system voice.
-
-### The page does not load over a local server
-
-- Confirm the server is started in the repository directory.
-- Open `http://localhost:5500` or the exact port reported by your server.
-- Check the server output for a missing `index.html` or blocked port.
-
-### The opening animation is too fast or intrusive
-
-Enable the operating system’s reduced-motion preference. The app detects `prefers-reduced-motion` and removes the introduction in that mode.
+Scroll & Speak began as a single static HTML file. It is kept, unchanged and still working, in [`legacy/index.html`](legacy/index.html). The Next.js app is an upgrade of it, not a copy: same book, parchment and typography, with a new reader, generated passages, progress and accounts.

@@ -64,7 +64,7 @@ export function ReaderHeader({ topicName, subtopicName, aiGenerated, textScale, 
             onClick={() => smaller && onTextScale(smaller)}
             className="h-11 w-11 rounded-none font-heading text-sm text-stage-mute hover:bg-stage-control hover:text-stage-ink"
           >
-            A−
+            <span aria-hidden="true">A−</span>
           </Button>
           <span aria-hidden="true" className="my-2.5 w-px bg-stage-line" />
           <Button
@@ -74,7 +74,7 @@ export function ReaderHeader({ topicName, subtopicName, aiGenerated, textScale, 
             onClick={() => larger && onTextScale(larger)}
             className="h-11 w-11 rounded-none font-heading text-lg text-stage-ink hover:bg-stage-control"
           >
-            A+
+            <span aria-hidden="true">A+</span>
           </Button>
         </div>
         <ThemeToggle className={cn(stageButton, "bg-transparent")} />

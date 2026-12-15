@@ -25,7 +25,6 @@ export function TopicGrid({ onOpen }: { onOpen: (topic: Topic) => void }) {
               type="button"
               onClick={() => onOpen(topic)}
               style={{ "--c": topic.color } as CSSProperties}
-              aria-label={`${topic.name}: ${topic.subtopics.map((s) => s.name).join(", ")}. ${status}.${fromReaders ? ` Plus ${fromReaders} from readers.` : ""}`}
               className="page-frame group flex w-full items-center gap-4 rounded-lg border border-border bg-card p-4 text-left transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[inset_0_0_0_5px_var(--card),inset_0_0_0_6px_var(--gold),0_14px_30px_-18px_rgb(60_30_10/0.6)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
             >
               <span className="grid size-14 shrink-0 place-items-center rounded-full bg-(--c) text-leather-ink shadow-[0_0_0_3px_var(--card),0_0_0_4px_var(--gold)]">
@@ -38,7 +37,9 @@ export function TopicGrid({ onOpen }: { onOpen: (topic: Topic) => void }) {
                 </svg>
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <b className="font-heading text-lg leading-tight font-semibold">{topic.name}</b>
+                <b className="font-heading text-lg leading-tight font-semibold">
+                  {topic.name}
+                </b>
                 <span className="truncate font-serif text-[15px] text-muted-foreground italic">
                   {topic.subtopics.map((s) => s.name).join(" · ")}
                   {fromReaders > 0 && <span className="text-gold not-italic"> · +{fromReaders} from readers</span>}
@@ -52,6 +53,8 @@ export function TopicGrid({ onOpen }: { onOpen: (topic: Topic) => void }) {
                   </span>
                 </span>
               </span>
+              {/* The name is the visible text plus this, so it matches what sighted users see. */}
+              <span className="sr-only">{status}</span>
             </button>
           </li>
         );

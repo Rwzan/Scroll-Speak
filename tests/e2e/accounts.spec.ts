@@ -93,7 +93,7 @@ test("signed in: syncing brings another device's reading in, and sign-out clears
 
   // This browser's reading went up; the laptop's came back: 2 read, and a streak
   await expect(page.getByText("8 topics · 32 passages · 2 read")).toBeVisible();
-  await expect(page.getByLabel("1-day reading streak")).toBeVisible();
+  await expect(page.getByRole("link", { name: "1-day streak (your progress)" })).toBeVisible();
   expect(pushes.length).toBeGreaterThanOrEqual(1);
   expect((pushes[0] as { history: { readings: unknown[] } }).history.readings).toHaveLength(1);
 
@@ -104,19 +104,24 @@ test("signed in: syncing brings another device's reading in, and sign-out clears
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("ss:history") ?? "{}").readings?.length)).toBe(0);
 });
 
-test("signed in: deleting the account asks first, then deletes", async ({ page }) => {
+test("signed in: deleting the account (on Progress) asks first, then deletes", async ({ page }) => {
   await mockAccount(page, ALICE);
   await gotoReady(page, "/");
   await page.getByRole("button", { name: "Account: Alice Reader" }).click();
-  await page.getByRole("menuitem", { name: /Delete my account/ }).click();
+  await page.getByRole("menuitem", { name: "Progress & account" }).click();
+  await expect(page).toHaveURL("/account");
+  const account = page.getByRole("region", { name: "Account" });
+  await expect(account.getByText("alice@example.com")).toBeVisible();
+
+  await account.getByRole("button", { name: "Delete my account…" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete your account?" });
   await dialog.getByRole("button", { name: "Keep my account" }).click();
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Account: Alice Reader" }).click();
-  await page.getByRole("menuitem", { name: /Delete my account/ }).click();
+  await account.getByRole("button", { name: "Delete my account…" }).click();
   await page.getByRole("dialog", { name: "Delete your account?" }).getByRole("button", { name: "Delete for good" }).click();
   await expect(page.getByText("Your account and its data were deleted.")).toBeVisible();
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 

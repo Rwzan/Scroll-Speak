@@ -1,6 +1,6 @@
 "use client";
 
-import { BookMarkedIcon, FeatherIcon, FlameIcon, LibraryIcon } from "lucide-react";
+import { BookMarkedIcon, ChartColumnIcon, FeatherIcon, FlameIcon, LibraryIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
@@ -37,6 +37,7 @@ const NAV = [
   { href: "/", label: "Library", Icon: LibraryIcon },
   { href: "/generate", label: "Write", Icon: FeatherIcon },
   { href: "/words", label: "My words", Icon: BookMarkedIcon },
+  { href: "/account", label: "Progress", Icon: ChartColumnIcon },
 ] as const;
 
 function DueBadge({ due, className }: { due: number; className?: string }) {
@@ -51,9 +52,9 @@ function DueBadge({ due, className }: { due: number; className?: string }) {
 }
 
 /**
- * The header on every non-reader page. On phones the links move to a tab bar
+ * The header on every non-reader page. On phones and small tablets the links move to a tab bar
  * at the bottom (thumb reach, and three links plus the streak and theme don't
- * fit in one row on a 360px screen); from sm up they sit in the header.
+ * fit in one row on a 360px screen); from md up they sit in the header.
  */
 export function SiteHeader() {
   const pathname = usePathname();
@@ -69,10 +70,10 @@ export function SiteHeader() {
         <div className="mx-auto flex h-[60px] max-w-[1200px] items-center gap-3 px-4 sm:h-[68px] sm:gap-7 sm:px-8">
           <Link href="/" className="flex items-center gap-2.5" aria-label="Scroll & Speak, home">
             <Rosette className="size-8" />
-            <span className="font-heading text-[17px] font-bold tracking-wide whitespace-nowrap text-primary max-[399px]:sr-only min-[380px]:text-[19px] sm:text-[21px]">Scroll &amp; Speak</span>
+            <span className="font-heading text-[17px] font-bold tracking-wide whitespace-nowrap text-primary max-[399px]:sr-only md:max-lg:sr-only min-[380px]:text-[19px] sm:text-[21px]">Scroll &amp; Speak</span>
           </Link>
 
-          <nav aria-label="Main" className="flex gap-4 font-heading text-[13px] font-semibold tracking-[0.08em] max-sm:hidden">
+          <nav aria-label="Main" className="flex gap-1 font-heading text-[13px] font-semibold tracking-[0.08em] max-md:hidden lg:gap-4">
             {NAV.map(({ href, label }) => {
               const active = pathname === href;
               return (
@@ -93,28 +94,30 @@ export function SiteHeader() {
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
-            <p
-              className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-base sm:gap-2 sm:px-3.5"
-              aria-label={days > 0 ? `${days}-day reading streak` : "No reading streak yet"}
+            <Link
+              href="/account"
+              className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-base hover:border-gold sm:gap-2 sm:px-3.5"
             >
               <FlameIcon className={cn("size-[18px]", days > 0 ? "fill-gold/30 text-gold" : "text-muted-foreground")} aria-hidden="true" />
-              <span aria-hidden="true">
+              {/* Named by its text ("3-day streak (your progress)"), so voice control can say what it shows. */}
+              <span>
                 <b className="font-semibold">{days}</b>
-                <span className="max-sm:hidden">-day streak</span>
+                <span className="max-lg:sr-only">-day streak</span>
+                <span className="sr-only">(your progress)</span>
               </span>
-            </p>
+            </Link>
             <ThemeToggle />
             <UserMenu />
           </div>
         </div>
       </header>
 
-      {/* Phones: a tab bar at the bottom, outside the header (its backdrop blur would trap position: fixed). */}
+      {/* Below md: a tab bar at the bottom, outside the header (its backdrop blur would trap position: fixed). */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-page/85 sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-backdrop-filter:bg-page/85 md:hidden"
       >
-        <ul className="mx-auto grid h-16 max-w-md grid-cols-3">
+        <ul className="mx-auto grid h-16 max-w-md grid-cols-4">
           {NAV.map(({ href, label, Icon }) => {
             const active = pathname === href;
             return (

@@ -82,8 +82,8 @@ test("finishing a passage counts for the library, the topic and the streak", asy
   await endScreen(page).getByRole("button", { name: "Back to the library" }).click();
   await stepUntilUrl(page, "/");
   await expect(page.getByText("8 topics · 32 passages · 1 read")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Space: .*1 of 4 read\.$/ })).toBeVisible();
-  await expect(page.getByLabel("1-day reading streak")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Space .*1 of 4 read$/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "1-day streak (your progress)" })).toBeVisible();
 });
 
 test("Space does nothing on the end screen; Read it again restarts", async ({ page }) => {

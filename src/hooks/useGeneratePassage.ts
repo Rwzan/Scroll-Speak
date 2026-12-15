@@ -15,9 +15,12 @@ export type GenerateProblem =
   /** The server could not be reached, or answered with something unexpected. */
   | "network";
 
+/** What the scribe has written so far: the title, then the subject. */
+export type WritingPreview = { title?: string; subject?: string };
+
 export type GenerateState =
   | { status: "idle" }
-  | { status: "writing" }
+  | { status: "writing"; preview?: WritingPreview }
   | { status: "error"; problem: GenerateProblem; resetAt?: string };
 
 function quotaFrom(headers: Headers): Quota | null {
@@ -58,12 +61,27 @@ export function useGeneratePassage() {
     try {
       const res = await fetch("/api/passages/generate", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        // A stream: the title and subject arrive first (Phase 8). Errors before writing are plain JSON.
+        headers: { "content-type": "application/json", accept: "application/x-ndjson" },
         body: JSON.stringify(input),
         signal: controller.signal,
       });
       const fresh = quotaFrom(res.headers);
       if (fresh) setQuota(fresh);
+
+      if (res.ok && res.body && res.headers.get("content-type")?.includes("application/x-ndjson")) {
+        return await readStream(res.body, (event) => {
+          if (event.type === "preview") setState({ status: "writing", preview: { title: event.title, subject: event.subject } });
+          if (event.type === "error") {
+            setQuota((q) => (q && typeof event.remaining === "number" ? { ...q, remaining: event.remaining } : q));
+          }
+        }).then((passage) => {
+          if (passage) setState({ status: "idle" });
+          else setState({ status: "error", problem: "generation_failed" });
+          return passage;
+        });
+      }
+
       const body = await res.json().catch(() => null);
 
       if (res.ok) {
@@ -98,4 +116,44 @@ export function useGeneratePassage() {
   const reset = useCallback(() => setState({ status: "idle" }), []);
 
   return { state, quota, generate, reset };
+}
+
+type StreamEvent =
+  | { type: "preview"; title?: string; subject?: string }
+  | { type: "passage"; passage: unknown }
+  | { type: "error"; error: string; remaining?: number };
+
+/**
+ * Reads the generate stream line by line; resolves to the passage, or null
+ * if the server reported an error or the stream ended without a passage.
+ */
+async function readStream(body: ReadableStream<Uint8Array>, onEvent: (event: StreamEvent) => void): Promise<Passage | null> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let passage: Passage | null = null;
+  const handle = (line: string) => {
+    if (!line.trim()) return;
+    let event: StreamEvent;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (event.type === "passage") {
+      const parsed = Passage.safeParse(event.passage); // checked again on the client
+      if (parsed.success) passage = parsed.data;
+    }
+    onEvent(event);
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    lines.forEach(handle);
+  }
+  handle(buffer);
+  return passage;
 }
