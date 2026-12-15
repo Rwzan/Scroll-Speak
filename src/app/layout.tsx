@@ -75,7 +75,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               style={{ "--width": "520px" } as CSSProperties}
               toastOptions={{
                 classNames: {
-                  toast: "cn-toast font-sans text-[17px]! leading-snug! page-frame! [--frame-bg:var(--popover)]",
+                  toast: "cn-toast font-sans text-[17px]! leading-snug! page-frame! [--frame-bg:var(--popover)] bg-popover! text-popover-foreground! border-gold/50!",
                 },
               }}
             />

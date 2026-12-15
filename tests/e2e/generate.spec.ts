@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { freezeClock, installFakes, stepUntilUrl, waitForReader } from "./fakes";
+import { freezeClock, installFakes, startReading, stepUntilUrl, waitForReader } from "./fakes";
 
 /**
  * Phase 6: the generate page with the API mocked (page.route), so no request
@@ -95,6 +95,7 @@ test("generate → read → answer the question → see the explanation; it all 
   await expect(page.getByRole("heading", { name: "Picnics under the blossoms" })).toBeVisible();
   await expect(page.getByText(/^AI-generated/)).toBeVisible();
 
+  await startReading(page);
   await page.clock.runFor(2100 + 60_000);
   await expect(endScreen(page)).toBeVisible();
   const check = endScreen(page).getByRole("region", { name: "Check your understanding" });
@@ -129,6 +130,7 @@ test("a curated passage's question: the right answer is confirmed and scored", a
   await freezeClock(page);
   await page.goto("/read/a-day-longer-than-a-year");
   await waitForReader(page);
+  await startReading(page);
   await page.clock.runFor(2100 + 60_000);
   const check = endScreen(page).getByRole("region", { name: "Check your understanding" });
   await check.getByRole("button", { name: /faster than it spins once/ }).click();

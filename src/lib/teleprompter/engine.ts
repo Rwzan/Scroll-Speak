@@ -84,6 +84,7 @@ export class TeleprompterEngine {
     this.lineY = readingLineY(viewport.clientHeight);
     line.style.top = `${this.lineY}px`;
     this.lineHeight = parseFloat(getComputedStyle(text).lineHeight) || 40;
+    line.style.setProperty("--line-h", `${this.lineHeight}px`); // the reading band is one line tall
     this.wordTops = this.words.map((w) => w.offsetTop);
     this.lineTops = uniqueLineTops(this.wordTops);
     const first = this.wordTops[0] ?? 0;
@@ -156,6 +157,28 @@ export class TeleprompterEngine {
     const top = this.wordTops[index];
     if (top === undefined) return;
     this.seek(progressForLine(top, this.wordTops[0] ?? 0, this.layout.distance));
+  }
+
+  /** Indices of the words on the line under the reading line (empty before the first layout). */
+  currentLineWords(): number[] {
+    const out: number[] = [];
+    this.wordTops.forEach((top, i) => {
+      if (top === this.currentLine) out.push(i);
+    });
+    return out;
+  }
+
+  /** The first word on the line under the reading line, or 0. */
+  currentWordIndex(): number {
+    return Math.max(this.wordTops.indexOf(this.currentLine), 0);
+  }
+
+  /** Move the reading line `delta` lines up (negative) or down, staying inside the passage. */
+  stepLine(delta: number) {
+    const k = Math.max(this.lineTops.indexOf(this.currentLine), 0);
+    const target = this.lineTops[Math.min(Math.max(k + delta, 0), this.lineTops.length - 1)];
+    const index = this.wordTops.indexOf(target);
+    if (index >= 0) this.seekToWord(index);
   }
 
   setWpm(wpm: number) {

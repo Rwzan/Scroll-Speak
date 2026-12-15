@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freezeClock, progressPercent, stepUntilUrl, waitForReader } from "./fakes";
+import { freezeClock, progressPercent, startReading, stepUntilUrl, waitForReader } from "./fakes";
 
 /**
  * The reader with a frozen clock: timers, requestAnimationFrame and
@@ -20,8 +20,15 @@ async function openReader(page: Page, path = PASSAGE) {
   await waitForReader(page);
 }
 
-test("countdown, play, pause, restart and end", async ({ page }) => {
+test("opens calm; Start reading counts down, then play, pause, restart and end", async ({ page }) => {
   await openReader(page);
+
+  // Nothing moves until the reader chooses (ADR-35)
+  await expect(stage(page)).toHaveAttribute("data-status", "idle");
+  await page.clock.runFor(5000);
+  expect(await progressPercent(page)).toBe(0);
+  await expect(stage(page).getByRole("button", { name: "Read aloud" })).toBeVisible();
+  await startReading(page);
 
   await expect(page.getByTestId("countdown")).toHaveText("3");
   await expect(stage(page)).toHaveAttribute("data-status", "countdown");
@@ -111,8 +118,11 @@ test.describe("reduced motion", () => {
   });
 });
 
-test("keyboard: Space toggles, R restarts, Escape goes home", async ({ page }) => {
+test("keyboard: Space starts and toggles (also on a focused button), ↑/↓ move a line, R restarts, Escape pauses then goes home", async ({ page }) => {
   await openReader(page);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Space"); // from idle: the countdown
+  await expect(stage(page)).toHaveAttribute("data-status", "countdown");
   await page.clock.runFor(COUNTDOWN_MS);
   await expect(stage(page)).toHaveAttribute("data-status", "playing");
 
@@ -122,10 +132,27 @@ test("keyboard: Space toggles, R restarts, Escape goes home", async ({ page }) =
   await page.keyboard.press("Space");
   await expect(stage(page)).toHaveAttribute("data-status", "playing");
 
+  // Space on a focused stage button is still play/pause (it doesn't press the button)
+  await stage(page).getByRole("button", { name: "Listen" }).focus();
+  await page.keyboard.press("Space");
+  await expect(stage(page)).toHaveAttribute("data-status", "paused");
+  await expect(stage(page).getByRole("button", { name: "Listen" })).toHaveAttribute("aria-pressed", "false");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  // ↓ moves one line on, ↑ back
+  const before = await progressPercent(page);
+  await page.keyboard.press("ArrowDown");
+  expect(await progressPercent(page)).toBeGreaterThan(before);
+  await page.keyboard.press("ArrowUp");
+  expect(await progressPercent(page)).toBeLessThanOrEqual(before);
+
   await page.keyboard.press("r");
   await expect(page.getByTestId("countdown")).toHaveText("3");
+  await page.clock.runFor(COUNTDOWN_MS);
 
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape"); // reading: pauses first
+  await expect(stage(page)).toHaveAttribute("data-status", "paused");
+  await page.keyboard.press("Escape"); // then leaves
   await stepUntilUrl(page, "/");
 });
 
@@ -172,7 +199,7 @@ test("text size: larger and smaller, and remembered", async ({ page }) => {
 
 test("Previous goes back through the passages read in this tab", async ({ page }) => {
   await openReader(page);
-  await expect(stage(page).getByRole("button", { name: "Previous passage" })).toBeDisabled();
+  await expect(stage(page).getByRole("button", { name: "Previous passage" })).toHaveCount(0); // nothing to go back to
 
   await stage(page).getByRole("button", { name: "Next passage" }).click();
   await stepUntilUrl(page, /\/read\/(?!a-day-longer-than-a-year)/);
@@ -204,10 +231,11 @@ test("theme: the toggle switches to dark everywhere and remembers it", async ({ 
   await expect(page.locator("html")).toHaveClass(/dark/);
 });
 
-test("unknown passage shows the not-found page and is not indexed", async ({ page }) => {
+test("unknown passage shows the book's not-found page, with a way back, and is not indexed", async ({ page }) => {
   // With Cache Components the 404 is streamed, so the HTTP status is 200 (ADR-5).
   await page.goto("/read/not-a-real-passage");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This passage isn’t in the library" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to the library" })).toHaveAttribute("href", "/");
   await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
   await expect(page.getByRole("region", { name: "Reading stage" })).toHaveCount(0);
 });

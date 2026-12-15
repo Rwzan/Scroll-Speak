@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { freezeClock, installFakes, waitForReader } from "./fakes";
+import { freezeClock, installFakes, startReading, waitForReader } from "./fakes";
 
 /**
  * From user testing: the tap-a-word tip, the last line held long enough to
@@ -10,7 +10,7 @@ const PASSAGE = "/read/a-day-longer-than-a-year";
 const WPM = 140; // "Normal"
 const stage = (page: Page) => page.getByRole("region", { name: "Reading stage" });
 const endScreen = (page: Page) => page.getByRole("region", { name: "Well read" });
-const tip = (page: Page) => page.getByRole("note").filter({ hasText: "Tap any word to hear it" });
+const tip = (page: Page) => stage(page).getByText("Tap any word to hear it.", { exact: false });
 
 async function openReader(page: Page, recognition = false) {
   await installFakes(page, { recognition });
@@ -39,20 +39,14 @@ async function expectedHoldMs(page: Page) {
 }
 
 test.describe("the tap-a-word tip", () => {
-  test("shows on the first visit, and is gone for good once dismissed", async ({ page }) => {
+  test("is in the start panel on the first visit (not over the text), and retires once a word is tapped", async ({ page }) => {
     await openReader(page);
     await expect(tip(page)).toBeVisible();
-    await tip(page).getByRole("button", { name: "Dismiss the tip" }).click();
+    await page.locator('[data-i="1"]').click({ force: true });
     await expect(tip(page)).toHaveCount(0);
     await page.reload();
     await waitForReader(page);
-    await expect(tip(page)).toHaveCount(0);
-  });
-
-  test("tapping a word also retires it", async ({ page }) => {
-    await openReader(page);
-    await page.clock.runFor(2100); // the countdown covers the text
-    await page.locator('[data-i="1"]').click({ force: true });
+    await expect(stage(page).getByRole("button", { name: "Start reading" })).toBeVisible();
     await expect(tip(page)).toHaveCount(0);
   });
 });
@@ -60,6 +54,7 @@ test.describe("the tap-a-word tip", () => {
 test.describe("the last line is held long enough to read it", () => {
   test("without Check me: the end screen waits for the last line's reading time", async ({ page }) => {
     await openReader(page);
+    await startReading(page);
     await page.clock.runFor(2100); // countdown
     await runToLastLine(page);
     const hold = await expectedHoldMs(page);
@@ -73,8 +68,8 @@ test.describe("the last line is held long enough to read it", () => {
 
   test("with Check me: it also waits a moment for the last word to be heard", async ({ page }) => {
     await openReader(page, true);
+    await startReading(page, { aloud: true });
     await page.clock.runFor(2100);
-    await stage(page).getByRole("button", { name: "Check me" }).click();
     await runToLastLine(page);
     const hold = await expectedHoldMs(page);
 
@@ -88,8 +83,8 @@ test.describe("the last line is held long enough to read it", () => {
 test("Check me: words the line passed without being heard turn red; said words don't", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await openReader(page, true);
+  await startReading(page, { aloud: true });
   await page.clock.runFor(2100);
-  await stage(page).getByRole("button", { name: "Check me" }).click();
   await page.evaluate(() => window.__say(0, "on venus a single day", true));
   await page.clock.runFor(15_000); // several lines pass the reading line
 
@@ -111,6 +106,7 @@ test("Check me: words the line passed without being heard turn red; said words d
 test("without Check me nothing is red", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await openReader(page);
+  await startReading(page);
   await page.clock.runFor(2100 + 15_000);
   const done = page.locator('[data-state="done"]').first();
   expect(await done.evaluate((el) => getComputedStyle(el).color)).not.toBe("rgb(179, 38, 30)");

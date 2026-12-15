@@ -3,7 +3,8 @@ import type { RecognitionProblem } from "@/hooks/useSpeechRecognition";
 /** User-facing speech messages (wording from the legacy app, made browser-neutral). */
 export const SPEECH_MESSAGES = {
   cannotSpeak: "Your browser can't play speech here.",
-  listening: "Listening… read out loud. Words you say get underlined.",
+  listening: "Listening: read out loud. Words it hears are underlined; red only means it didn't catch them.",
+  checkPausedForListen: "Check me is off while the voice reads, so it doesn't count the voice as yours.",
   recognition: {
     unsupported: "“Check me” needs Chrome or Edge. Other browsers don't support speech recognition yet.",
     blocked:

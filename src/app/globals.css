@@ -100,7 +100,7 @@
   --destructive: #a3341f;
   --border: #d5c19d;
   --input: #d5c19d;
-  --ring: #b8893b;
+  --ring: #7a1f2b; /* burgundy: 7:1+ on parchment (gold was 2.6:1) */
 
   --page: #f6ecd8;
   --gold: #b8893b;
@@ -117,7 +117,7 @@
   --stage-mute: #6f5a47;
   --stage-line: #d5c19d;
   --stage-control: #fbf4e4;
-  --word-ahead: #a8957d;
+  --word-ahead: #8a755d; /* still the lightest tone, but readable ahead (3:1+ across the stage) */
   --word-done: #7d6a57;
   --word-now: #1f150e;
   /* Check me: passed but not heard */
@@ -162,7 +162,7 @@
   --stage-mute: #bba68a;
   --stage-line: #4a3426;
   --stage-control: #24170f;
-  --word-ahead: #7b6754;
+  --word-ahead: #86705a;
   --word-done: #a8937a;
   --word-now: #fff4dc;
   --word-missed: #ff8a7a;

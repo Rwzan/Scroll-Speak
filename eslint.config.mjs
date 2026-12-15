@@ -24,6 +24,8 @@ const eslintConfig = defineConfig([
     // Playwright output (git-ignored). After a failed run it holds trace-viewer JS.
     "playwright-report/**",
     "test-results/**",
+    // Locally installed agent tooling (Impeccable skill scripts), not part of the app.
+    ".claude/**",
   ]),
 ]);
 

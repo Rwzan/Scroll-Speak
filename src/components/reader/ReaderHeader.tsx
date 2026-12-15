@@ -29,15 +29,21 @@ export function ReaderHeader({ topicName, subtopicName, aiGenerated, textScale, 
       <Link
         href="/"
         aria-label="Back to the library"
-        className="flex h-11 items-center gap-1 rounded-full pr-3 pl-1.5 font-heading text-[13px] font-semibold tracking-[0.08em] text-stage-mute hover:text-stage-ink"
+        className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-full pr-3 pl-1.5 font-heading max-sm:pr-1.5 text-[13px] font-semibold tracking-[0.08em] text-stage-mute hover:text-stage-ink"
       >
         <ChevronLeftIcon className="size-5" aria-hidden="true" />
         <span className="max-sm:hidden">LIBRARY</span>
       </Link>
       <span aria-hidden="true" className="h-6 w-px bg-stage-line" />
       <p className="min-w-0 truncate font-heading text-[15px] text-stage-mute">
-        <em className="text-burgundy not-italic dark:text-gold-soft">{topicName}</em>
-        {subtopicName && <> · {subtopicName}</>}
+        {/* Phones: just the subtopic (the most specific), so nothing is cut off mid-word. */}
+        <em className={cn("text-burgundy not-italic dark:text-gold-soft", subtopicName && "max-sm:hidden")}>{topicName}</em>
+        {subtopicName && (
+          <>
+            <span className="max-sm:hidden"> · </span>
+            {subtopicName}
+          </>
+        )}
       </p>
       {aiGenerated && (
         <Badge variant="outline" className="shrink-0 border-gold text-gold">
