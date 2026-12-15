@@ -248,7 +248,7 @@ function Form() {
       <div className="grid gap-5 sm:grid-cols-2">
         <TextField
           label="What about?"
-          hint="A custom, a place, a person or an idea. English or Arabic."
+          hint="A custom, a place, a person or an idea."
           name="subject"
           value={subject}
           onChange={setSubject}
