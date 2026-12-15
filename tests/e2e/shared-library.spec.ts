@@ -62,10 +62,11 @@ test("passages from readers appear in their topic, open, and can be reported", a
   await expect(page.getByText("8 chapters · 32 passages · 1 from readers", { exact: true })).toBeVisible();
   const nature = page.getByRole("region", { name: "Nature & Animals", exact: true });
   await expect(nature.getByText("5 passages").locator("visible=true")).toBeVisible();
-  await expect(nature.getByText("From readers · AI-generated")).toBeVisible();
+  const readers = nature.getByRole("button", { name: /^From readers · AI-generated\s*1 passage/ });
+  await expect(readers).toBeVisible();
   await expect(page.getByRole("region", { name: "Space", exact: true }).getByText(/From readers/)).toHaveCount(0);
 
-  await nature.getByRole("link", { name: "The bees that dance" }).click();
+  await readers.click();
 
   await expect(page).toHaveURL(`/read/${ID}`, { timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "The bees that dance" })).toBeVisible();

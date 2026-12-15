@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { freezeClock, gotoReady, progressPercent, stepUntilUrl, waitForReader } from "./fakes";
 
+const PLANETS = ["a-day-longer-than-a-year", "the-planet-that-could-float"];
+
 const stage = (page: Page) => page.getByRole("region", { name: "Reading stage" });
 const passageId = (page: Page) => new URL(page.url()).pathname.replace("/read/", "");
 const libraryHeading = (page: Page) => page.getByRole("heading", { name: "Contents", level: 2 });
@@ -55,8 +57,8 @@ test.describe("book intro", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await expect(page.getByTestId("intro")).toHaveCount(0);
-    await chapter(page, "Space").getByRole("link", { name: "A day longer than a year" }).click(); // nothing covers the page
-    await expect(page).toHaveURL("/read/a-day-longer-than-a-year");
+    await chapter(page, "Space").getByRole("button", { name: /^Planets/ }).click(); // nothing covers the page
+    await expect(page).toHaveURL(/\/read\//);
   });
 
   test("does not play again when coming back from a passage", async ({ page }) => {
@@ -86,18 +88,28 @@ test.describe("library", () => {
     for (const name of ["Space", "Human Body", "History", "Psychology", "Nature & Animals", "Business & Money", "Language & Culture", "Technology"]) {
       await expect(chapter(page, name).getByText("4 passages").locator("visible=true")).toBeVisible();
     }
-    await expect(chapter(page, "Space").getByRole("link")).toHaveText([/^A day longer than a year\s*95 words/, /^The planet that could float/, /^Looking into the past/, /^A teaspoon that weighs a mountain/]);
+    // Subtopics only: the page stays the same size however many passages a topic holds.
+    await expect(chapter(page, "Space").getByRole("list").getByRole("button")).toHaveText([/^Planets\s*2 passages/, /^Stars & galaxies\s*2 passages/]);
+    await expect(chapter(page, "Space").getByText("A day longer than a year")).toHaveCount(0);
     await expect(page.getByText("الطلاقة ثمرةُ القراءة المتصلة والممارسة اليومية")).toBeVisible();
     await expect(page.getByText("Fluency is the fruit of steady reading and daily practice.")).toBeVisible();
   });
 
-  test("a title in the contents opens that passage; Next then stays in its subtopic", async ({ page }) => {
+  test("a subtopic opens a passage from it; Next stays in it and doesn't repeat until all were read", async ({ page }) => {
     await gotoReady(page, "/");
-    await chapter(page, "Space").getByRole("link", { name: "The planet that could float" }).click();
-    await expect(page).toHaveURL("/read/the-planet-that-could-float");
+    await chapter(page, "Space").getByRole("button", { name: /^Planets/ }).click();
+    await expect(page).toHaveURL(/\/read\//);
+    const first = passageId(page);
+    expect(PLANETS).toContain(first);
     await expect(stage(page).getByText("Space · Planets")).toBeVisible();
+
     await stage(page).getByRole("button", { name: "Next passage" }).click();
-    await expect(page).toHaveURL("/read/a-day-longer-than-a-year"); // the other Planets passage
+    await expect(page).not.toHaveURL(`/read/${first}`);
+    expect(PLANETS).toContain(passageId(page));
+
+    // Both Planets passages read: a new cycle starts, without repeating the current one
+    await stage(page).getByRole("button", { name: "Next passage" }).click();
+    await expect(page).toHaveURL(`/read/${first}`);
   });
 
   test("a read passage is ticked, and the chapter counts it", async ({ page }) => {
@@ -109,7 +121,7 @@ test.describe("library", () => {
     );
     await gotoReady(page, "/");
     await expect(chapter(page, "Space").getByText("1 of 4 read").locator("visible=true")).toBeVisible();
-    await expect(chapter(page, "Space").getByRole("link", { name: /^Looking into the past.*, read$/ })).toBeVisible();
+    await expect(chapter(page, "Space").getByRole("button", { name: /^Stars & galaxies\s*1 of 2 read/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "Ready for another passage?" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "THIS WEEK" })).toBeVisible();
   });
@@ -189,10 +201,11 @@ test.describe("phones", () => {
     const space = page.getByRole("button", { name: /^Space/ });
     await expect(space).toHaveAttribute("aria-expanded", "false");
     await expect(space).toBeInViewport();
-    await expect(chapter(page, "Space").getByRole("link", { name: "A day longer than a year" })).toBeHidden();
+    await expect(chapter(page, "Space").getByRole("button", { name: /^Planets/ })).toBeHidden();
     await space.click();
     await expect(space).toHaveAttribute("aria-expanded", "true");
-    await chapter(page, "Space").getByRole("link", { name: "A day longer than a year" }).click();
-    await expect(page).toHaveURL("/read/a-day-longer-than-a-year");
+    await chapter(page, "Space").getByRole("button", { name: /^Planets/ }).click();
+    await expect(page).toHaveURL(/\/read\//);
+    expect(PLANETS).toContain(passageId(page));
   });
 });

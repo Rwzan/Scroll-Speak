@@ -53,7 +53,7 @@ export function Library() {
         <span aria-hidden="true" className="h-px min-w-12 flex-1 self-center bg-linear-to-r from-gold to-transparent" />
       </div>
 
-      <Contents onNext={read} />
+      <Contents onOpen={read} />
       <WriteInvite />
     </>
   );
